@@ -13,6 +13,7 @@ import {
 import { useAuth } from "@/context/AuthContext";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import NotificationBell from "./notifications/NotificationBell";
 
 /**
  * The app's fixed top bar.
@@ -132,6 +133,8 @@ const Header = ({ sidebarOpen, toggleSidebar, onOpenNav }) => {
           what let a long brand name truncate instead of pushing past the edge.
           The width cap tightens on small screens so the two sides of the
           header can share a 360px viewport. */}
+      <div className="flex shrink-0 items-center gap-2">
+      <NotificationBell />
       <div className="relative shrink-0" ref={switcherRef}>
         <button
           onClick={() => setDropdownOpen((prev) => !prev)}
@@ -311,6 +314,7 @@ const Header = ({ sidebarOpen, toggleSidebar, onOpenNav }) => {
             </div>
           </div>
         )}
+      </div>
       </div>
     </div>
   );

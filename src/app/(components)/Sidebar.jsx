@@ -4,6 +4,7 @@ import { useState, useEffect, useRef } from "react";
 import { useAuth } from "@/context/AuthContext";
 
 import {
+  Bell,
   HelpCircle,
   Power,
   Megaphone,
@@ -373,6 +374,7 @@ const Sidebar = ({
 
   const bottomMenuLinks = [
     { label: "Profile Settings", href: "/profile", icon: User },
+    { label: "Notifications", href: "/notifications", icon: Bell },
     { label: "Gallery", href: "/gallery", icon: Image },
     { label: "Connections", href: "/integrations", icon: ChainLink },
     { label: "Resell", href: "/resell", icon: ShoppingCart },

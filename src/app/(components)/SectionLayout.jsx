@@ -217,7 +217,7 @@ const SectionLayout = ({ title, items, accounts, bleed = false, children }) => {
 
           {/* With accounts in the panel, the pages move to tabs across the top
               of the content instead (see below). */}
-          {!accounts && items.map(({ label, href, icon: Icon, group }, index) => {
+          {!accounts && items.map(({ label, href, icon: Icon, group, count }, index) => {
             const active = isActive(href);
             // Optional grouping: a heading (or, collapsed, a hairline) wherever
             // `group` changes. Sections that don't set it render as before.
@@ -234,7 +234,7 @@ const SectionLayout = ({ title, items, accounts, bleed = false, children }) => {
                   ))}
                 <Link
                   href={href}
-                  className={`group flex items-center gap-3 w-full rounded-xl px-3 py-2.5 text-[13px] font-medium transition-all duration-150
+                  className={`group relative flex items-center gap-3 w-full rounded-xl px-3 py-2.5 text-[13px] font-medium transition-all duration-150
                   ${active ? "bg-blue-50 text-blue-600" : "text-gray-500 hover:bg-gray-100 hover:text-gray-900"}
                   ${!isOpen ? "justify-center px-0" : ""}`}
                   onMouseEnter={(e) => showTip(e, label, active)}
@@ -248,6 +248,15 @@ const SectionLayout = ({ title, items, accounts, bleed = false, children }) => {
                     className={`h-4.5 w-4.5 shrink-0 transition-transform duration-150 ${active ? "text-blue-600" : "text-gray-500 group-hover:text-gray-900"} ${!isOpen ? "group-hover:scale-110" : ""}`}
                   />
                   {isOpen && <span className="flex-1 truncate">{label}</span>}
+                  {/* Optional count (e.g. changes waiting) — a dot when collapsed. */}
+                  {count != null &&
+                    (isOpen ? (
+                      <span className="flex h-5.5 min-w-5.5 items-center justify-center rounded-full bg-[#1447e6] px-1.5 text-[11px] font-bold text-white">
+                        {count}
+                      </span>
+                    ) : (
+                      <span className="absolute top-1.5 right-2.5 h-2 w-2 rounded-full bg-[#1447e6]" />
+                    ))}
                 </Link>
               </Fragment>
             );
@@ -348,7 +357,7 @@ const SectionLayout = ({ title, items, accounts, bleed = false, children }) => {
           </nav>
         )}
         <nav className="flex gap-2 overflow-x-auto hide-scrollbar px-4 py-2">
-          {items.map(({ label, href, icon: Icon }) => {
+          {items.map(({ label, href, icon: Icon, count }) => {
             const active = isActive(href);
             return (
               <Link
@@ -359,6 +368,9 @@ const SectionLayout = ({ title, items, accounts, bleed = false, children }) => {
               >
                 <Icon className="h-3.5 w-3.5 shrink-0" />
                 {label}
+                {count != null && (
+                  <span className="rounded-full bg-[#1447e6] px-1.5 text-[10px] font-bold leading-4 text-white">{count}</span>
+                )}
               </Link>
             );
           })}

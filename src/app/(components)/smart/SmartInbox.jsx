@@ -11,6 +11,7 @@
 //   · "Past orders" on the profile (no orders field on a conversation)
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { toast } from "sonner";
 import {
@@ -202,11 +203,16 @@ export default function SmartInbox() {
   const prevStatus = useRef({}); // for Reopen: the API has no "open" status
   const replyRef = useRef(null);
 
-  // Open a conversation from ?c=<id> (Home links here).
-  useEffect(() => {
-    const id = new URLSearchParams(window.location.search).get("c");
-    if (id) setSelId(Number(id) || id);
-  }, []);
+  // Open a conversation from ?c=<id> (Home and notifications link here). Follows
+  // the URL, so a notification clicked while already on this page still
+  // switches to its conversation.
+  const searchParams = useSearchParams();
+  const linked = searchParams.get("c") || searchParams.get("conversation");
+  const [lastLinked, setLastLinked] = useState(null);
+  if (linked && linked !== lastLinked) {
+    setLastLinked(linked);
+    setSelId(Number(linked) || linked);
+  }
 
   useEffect(() => {
     const t = setTimeout(() => setQDebounced(q.trim()), 300);

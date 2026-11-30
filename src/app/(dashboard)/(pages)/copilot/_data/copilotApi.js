@@ -30,6 +30,19 @@
 
 import api from "@/app/api/axios";
 
+/** How long one copilot turn may take (the server's own limit, Nov 30 2026). */
+export const COPILOT_TIMEOUT_MS = 300_000;
+
+/**
+ * True when the turn ran out of time rather than failed: our 300 s timeout
+ * (axios ECONNABORTED / ETIMEDOUT), or a gateway in front of the API giving up
+ * (504). The server may still finish the work, so this is not an error.
+ */
+export const isTimeout = (error) =>
+  error?.code === "ECONNABORTED" ||
+  error?.code === "ETIMEDOUT" ||
+  error?.response?.status === 504;
+
 /** Absolute, because the shared instance's baseURL is not this API. */
 export const COPILOT_API_BASE =
   "https://api.creativeklux.com/api/creativeklux-userend";
@@ -84,7 +97,13 @@ export async function sendChat({
   if (copilotId != null) body.copilot_id = copilotId;
   if (conversationId != null) body.conversation_id = conversationId;
 
-  const res = await api.post(`${COPILOT_API_BASE}/copilot/chat`, body);
+  // ⚠️ 300 s. A copilot turn with several tool rounds (designs, videos, ads)
+  // can take minutes, and the server now allows 300 s per turn — the browser
+  // must wait as long. If the web server in front of the API still cuts
+  // requests at 60/120 s, that limit needs raising there too.
+  const res = await api.post(`${COPILOT_API_BASE}/copilot/chat`, body, {
+    timeout: COPILOT_TIMEOUT_MS,
+  });
   // ⚠️ INTEGRATION AID — the raw body, so the reply and the conversation id it
   // names can be read straight off the console while the contract settles.
   console.log("[copilot] POST copilot/chat ←", res.data);

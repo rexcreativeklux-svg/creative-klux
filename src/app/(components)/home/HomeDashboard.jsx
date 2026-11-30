@@ -33,7 +33,7 @@
 // Social insights pages use, so Home and those pages agree.
 // Styles live in homeDashboard.css, scoped under .ck-home.
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -358,6 +358,16 @@ export default function HomeDashboard() {
   // Which lists are expanded by their "See more".
   const [showAll, setShowAll] = useState({ ads: false, posts: false, approvals: false });
   const toggleAll = (key) => setShowAll((s) => ({ ...s, [key]: !s[key] }));
+
+  // "?panel=approval" (the "posts waiting" notification): once the approvals
+  // have loaded, bring that card into view. Read from the URL in the effect so
+  // a later visit with the param scrolls again.
+  const approvalRef = useRef(null);
+  useEffect(() => {
+    if (approvals.loading) return;
+    if (new URLSearchParams(window.location.search).get("panel") !== "approval") return;
+    approvalRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [approvals.loading]);
 
   // Waiting for approval: approve one / all, or turn one down.
   const pending = approvals.list.filter((p) => p.status === "pending");
@@ -811,7 +821,7 @@ export default function HomeDashboard() {
 
       {/* ── Approvals, ad campaigns, best time ──────────────────────── */}
       <div className="flex-row">
-        <section className="card card-pad stack" style={{ flex: "1 1 360px" }}>
+        <section ref={approvalRef} id="approval" className="card card-pad stack" style={{ flex: "1 1 360px", scrollMarginTop: 80 }}>
           <CardHead icon={Sparkles} color="#7c3aed" title="Waiting for approval" sub="Posts your copilots planned, waiting for your OK">
             {pending.length > 1 && (
               <button className="btn btn-sm btn-primary" disabled={!!approvals.busy} onClick={() => decide("approve-all", pending.map((p) => p.id))}>

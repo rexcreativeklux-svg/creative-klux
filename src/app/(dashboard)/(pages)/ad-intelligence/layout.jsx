@@ -8,7 +8,9 @@
  */
 
 import SectionLayout from "@/app/(components)/SectionLayout";
+import useAutopilotWaiting from "./ads-autopilot/useAutopilotWaiting";
 import {
+  Activity,
   Lightbulb,
   Search,
   ShieldCheck,
@@ -37,8 +39,19 @@ const NAV_ITEMS = [
 ];
 
 export default function AdIntelligenceLayout({ children }) {
+  const waiting = useAutopilotWaiting();
+  const items = [
+    {
+      label: "Ads Autopilot",
+      href: "/ad-intelligence/ads-autopilot",
+      icon: Activity,
+      // Changes waiting for approval; hidden at 0 and while unknown.
+      count: waiting || null,
+    },
+    ...NAV_ITEMS,
+  ];
   return (
-    <SectionLayout title="Ad Intelligence" items={NAV_ITEMS}>
+    <SectionLayout title="Ad Intelligence" items={items}>
       {children}
     </SectionLayout>
   );

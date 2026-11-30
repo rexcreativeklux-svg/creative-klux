@@ -67,6 +67,7 @@ import { IDEAS } from "../../_data/ideas";
 import {
   describeApiError,
   fetchMessages,
+  isTimeout,
   sendChat,
 } from "../../_data/copilotApi";
 import { isSessionConversation } from "../../_data/copilots";
@@ -260,11 +261,26 @@ export default function Conversation({
         if (id != null) conversationRef.current = id;
         settle({ text: replyTextFrom(data) });
       } catch (err) {
-        settle({ text: describeApiError(err).text, error: true });
+        // Out of time is not a failure — the server may still finish the job.
+        if (isTimeout(err)) settle({ text: "", slow: true });
+        else settle({ text: describeApiError(err).text, error: true });
       }
     },
     [copilot.id, pinToBottom],
   );
+
+  // A reply on its way — the brief's tiles lock until it lands.
+  const busy = messages.some((m) => m.pending);
+
+  /** Send `text` as the user's next turn (the composer, or a tile / quick reply). */
+  const sendText = (raw) => {
+    const text = (raw ?? "").trim();
+    if (!text) return;
+    const [asked, reply] = turn(text, messages.length);
+    setMessages((prev) => [...prev, asked, reply]);
+    pinToBottom();
+    answer(text, reply.id);
+  };
 
   const send = () => {
     const text = draft.trim();
@@ -430,9 +446,21 @@ export default function Conversation({
             <span className="h-px flex-1 bg-gray-200" />
           </div>
 
-          {messages.map((message) => (
-            <ChatMessage key={message.id} message={message} copilot={copilot} />
-          ))}
+          {messages.map((message, i) => {
+            const isLatest = i === messages.length - 1;
+            return (
+              <ChatMessage
+                key={message.id}
+                message={message}
+                copilot={copilot}
+                onSend={sendText}
+                isLatest={isLatest}
+                // Only the newest reply can still be answered, and not while
+                // another reply is on its way.
+                interactive={isLatest && !busy}
+              />
+            );
+          })}
         </div>
       </div>
 

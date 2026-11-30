@@ -20,13 +20,15 @@
  * @param {Object} props.copilot  Whose conversation this is (names the speaker).
  */
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { AlertTriangle, Copy, Volume2 } from "lucide-react";
 import { format } from "date-fns";
 import { toast } from "sonner";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import CopilotAvatar from "../../_components/CopilotAvatar";
+import { mediaIn, parseBrief } from "./briefParser";
+import { AnswerTiles, KitCard, MediaResults } from "./BriefParts";
 
 /** Read a message aloud with the browser's own voice, if it has one. */
 const speak = (text) => {
@@ -101,11 +103,15 @@ const REMARK_PLUGINS = [remarkGfm];
 
 // What the wait says as it goes on. A reply can take a while when the copilot
 // calls tools, and the same "Thinking" for 20 seconds starts to read as stuck.
+// ⚠️ Only time-based wording: the server sends nothing until the turn is done,
+// so a step-by-step checklist would be invented progress.
 const WAIT_STAGES = [
   { after: 0, label: "Thinking" },
   { after: 4, label: "Working on it" },
-  { after: 12, label: "Still working — bigger tasks take a little longer" },
+  { after: 12, label: "Still working" },
 ];
+
+const clock = (s) => (s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, "0")}s`);
 
 /**
  * The reply while it is being written: bouncing dots in a bubble (someone about
@@ -126,28 +132,90 @@ function PendingReply() {
   const stage = [...WAIT_STAGES].reverse().find((s) => seconds >= s.after);
 
   return (
-    <div className="mt-3 flex items-center gap-3" role="status" aria-live="polite">
-      <div className="flex items-center gap-1 rounded-2xl bg-gray-100 px-3.5 py-3">
-        {[0, 160, 320].map((delay) => (
-          <span
-            key={delay}
-            className="h-2 w-2 rounded-full bg-gray-500 animate-bounce"
-            style={{ animationDelay: `${delay}ms`, animationDuration: "1s" }}
-          />
-        ))}
+    <div className="mt-3" role="status" aria-live="polite">
+      <div className="flex items-center gap-3">
+        <div className="flex items-center gap-1 rounded-2xl bg-gray-100 px-3.5 py-3">
+          {[0, 160, 320].map((delay) => (
+            <span
+              key={delay}
+              className="h-2 w-2 rounded-full bg-gray-500 animate-bounce"
+              style={{ animationDelay: `${delay}ms`, animationDuration: "1s" }}
+            />
+          ))}
+        </div>
+        <p className="text-[13px] text-gray-500 animate-pulse">
+          {stage.label}…
+          {seconds >= 5 && (
+            <span className="ml-1.5 tabular-nums text-gray-400">{clock(seconds)}</span>
+          )}
+        </p>
       </div>
-      <p className="text-[13px] text-gray-500 animate-pulse">
-        {stage.label}…
-        {seconds >= 12 && (
-          <span className="ml-1.5 tabular-nums text-gray-400">{seconds}s</span>
-        )}
-      </p>
+      {/* After 20 s: say that big jobs take minutes and a notification follows. */}
+      {seconds >= 20 && (
+        <p className="mt-3 max-w-md rounded-[10px] bg-[#eef3ff] px-3 py-2.5 text-[12.5px] leading-normal text-gray-700">
+          Big jobs like designs and videos can take a few minutes. You can leave this page — you&apos;ll get a notification
+          when it&apos;s ready.
+        </p>
+      )}
     </div>
   );
 }
 
-export default function ChatMessage({ message, copilot }) {
-  const { role, text, body, at, pending, error } = message;
+/**
+ * The copilot's words: Markdown, or — when the reply is a brief — the brand kit
+ * card and answer tiles, or — when it links creatives — their previews.
+ */
+function AssistantBody({ text, onSend, interactive, isLatest }) {
+  const brief = useMemo(() => parseBrief(text), [text]);
+  const media = useMemo(() => (brief ? [] : mediaIn(text)), [brief, text]);
+  const markdown = (t) => (
+    <ReactMarkdown remarkPlugins={REMARK_PLUGINS} components={MARKDOWN}>
+      {t}
+    </ReactMarkdown>
+  );
+
+  if (brief) {
+    const intro = brief.intro.join("\n").trim();
+    const outro = brief.outro.join("\n").trim();
+    return (
+      <>
+        {intro && <div className="mt-3 text-[17px] leading-relaxed text-gray-900 wrap-break-word">{markdown(intro)}</div>}
+        {(brief.kit.length > 0 || brief.missing.length > 0) && (
+          <KitCard kit={brief.kit} missing={brief.missing} onSend={onSend} disabled={!interactive} />
+        )}
+        <p className="mt-4 mb-0 text-[15px] text-gray-700">
+          {interactive ? "A few quick choices. Tap one for each, or let me pick." : "The choices I asked about:"}
+        </p>
+        <AnswerTiles questions={brief.questions} onSend={onSend} locked={!interactive} />
+        {outro && <div className="mt-3 text-[17px] leading-relaxed text-gray-900 wrap-break-word">{markdown(outro)}</div>}
+      </>
+    );
+  }
+
+  // A line that is nothing but a previewed link is shown as the preview only.
+  const shown = media.length
+    ? text
+        .split("\n")
+        .filter((l) => !media.some((m) => l.trim().replace(/^[-*•]\s*/, "").replace(/[.,;]$/, "") === m.url))
+        .join("\n")
+    : text;
+
+  return (
+    <>
+      {shown.trim() && <div className="mt-3 text-[17px] leading-relaxed text-gray-900 wrap-break-word">{markdown(shown)}</div>}
+      {media.length > 0 && <MediaResults media={media} onSend={onSend} quick={isLatest} />}
+    </>
+  );
+}
+
+/**
+ * @param {Function} [props.onSend]       Sends a message in this thread (tiles, quick replies).
+ * @param {boolean}  [props.interactive]  This is the newest reply and nothing is
+ *   in flight — its tiles can still be answered.
+ * @param {boolean}  [props.isLatest]     The newest message in the thread.
+ */
+export default function ChatMessage({ message, copilot, onSend, interactive = false, isLatest = false }) {
+  const { role, text, body, at, pending, error, slow } = message;
 
   if (role === "user") {
     return (
@@ -168,6 +236,14 @@ export default function ChatMessage({ message, copilot }) {
 
       {pending ? (
         <PendingReply />
+      ) : slow ? (
+        /* 300 s passed with no answer. The server may still finish the job, so
+           this is not shown as a failure. */
+        <div className="mt-3 max-w-140 rounded-[14px] border border-gray-200 border-l-4 border-l-[#f59e0b] bg-surface px-4 py-3.5 text-[13.5px] leading-[1.55] text-gray-700">
+          <b className="mb-0.75 block text-gray-900">This is taking longer than usual…</b>
+          I&apos;m still working on it. When it&apos;s ready it will appear in this chat and you&apos;ll get a notification — you can
+          keep using Creativeklux meanwhile.
+        </div>
       ) : error ? (
         /* ⚠️ A FAILURE IS NOT THE COPILOT SPEAKING. Rendered as page text in the
            same voice as an answer, "500 — Target class [CopilotController] does
@@ -187,21 +263,17 @@ export default function ChatMessage({ message, copilot }) {
       ) : (
         // pre-wrap only for hand-built `body`: Markdown already turns blank
         // lines into paragraphs, and pre-wrap on top doubles every gap.
-        <div
-          className={`mt-3 text-[17px] leading-relaxed text-gray-900 wrap-break-word ${body ? "whitespace-pre-wrap" : ""}`}
-        >
-          {body ?? (
-            <ReactMarkdown remarkPlugins={REMARK_PLUGINS} components={MARKDOWN}>
-              {text}
-            </ReactMarkdown>
-          )}
-        </div>
+        body ? (
+          <div className="mt-3 text-[17px] leading-relaxed text-gray-900 wrap-break-word whitespace-pre-wrap">{body}</div>
+        ) : (
+          <AssistantBody text={text} onSend={onSend} interactive={interactive} isLatest={isLatest} />
+        )
       )}
 
       {/* No timestamp / copy / read-aloud while pending — there is nothing yet
           to copy or read, and the row would flicker in for a moment and change. */}
       <div
-        className={`mt-3 flex items-center gap-1 text-gray-400 ${pending ? "hidden" : ""}`}
+        className={`mt-3 flex items-center gap-1 text-gray-400 ${pending || slow ? "hidden" : ""}`}
       >
         {/* ⚠️ suppressHydrationWarning: the message is stamped when the tree is
             built, so the server's copy and the client's hydration are a moment

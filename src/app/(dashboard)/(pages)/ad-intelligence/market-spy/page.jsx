@@ -307,7 +307,7 @@ export default function MarketSpyPage() {
 
   return (
     <div className="pb-8">
-      <div className="max-w-[1220px] mx-auto flex flex-col gap-5">
+      <div className="flex flex-col gap-5">
         {/* Title */}
         <div className="flex items-center gap-3.5">
           <div className="w-11 h-11 rounded-2xl bg-blue-600 text-white flex items-center justify-center shrink-0">

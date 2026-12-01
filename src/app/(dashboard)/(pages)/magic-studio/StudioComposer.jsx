@@ -882,11 +882,16 @@ export default function StudioComposer({
           in view while you set the options that act on it. */}
       {takesImage && image && (
         <div className="flex items-center gap-3 border-b border-gray-100 px-4 pb-3 pt-3">
+          {/* ⚠️ EMPTY ALT, CLIPPED BOX. A picture that fails to load (a slow or
+              blocked Pexels poster) makes the browser draw its alt text instead,
+              and an unclipped 48px box let "Source" spill across the label
+              beside it. The label already names the picture, so the alt is
+              decorative; the grey fill is what a broken one shows. */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={image.preview}
-            alt={takesReference ? "Reference" : "Source"}
-            className="h-12 w-12 shrink-0 rounded-lg object-cover"
+            alt=""
+            className="h-12 w-12 shrink-0 overflow-hidden rounded-lg bg-gray-100 object-cover"
           />
           <span className="min-w-0 flex-1 truncate text-xs text-gray-500">
             {takesReference ? "Reference image ready" : "Source image ready"}

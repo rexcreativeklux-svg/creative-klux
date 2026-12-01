@@ -7,7 +7,8 @@
 //              creatives/campaign-metrics over the picked range (`days`)
 //   networks   the brand's connected social networks, for the tab strip
 //   followers  dashboard/followers (Facebook Pages + Instagram) over the range
-//   approvals  autopilot/posts waiting for approval, with approve / reject
+//   autopilot  autopilot/posts (every status) + ads-autopilot/actions: what
+//              both autopilots did and what waits for the owner
 //   posts      the brand's connected social accounts → creatives/posts, then
 //              creatives/post-metrics, ranked by engagement
 //
@@ -33,6 +34,13 @@ import {
   refreshFollowers,
   rejectAutopilotPost,
 } from "@/(lib)/dashboardApi";
+import {
+  approveAllAutopilotActions,
+  approveAutopilotAction,
+  dismissAutopilotAction,
+  fetchAutopilotActions,
+  pingAutopilot,
+} from "@/(lib)/adsAutopilotApi";
 import { numeric, postMetrics } from "@/(lib)/postMetrics";
 
 /** First numeric value under any of `keys` — networks name the same count differently. */
@@ -47,6 +55,8 @@ const pick = (metrics, ...keys) => {
 const STATUS_RANK = { ACTIVE: 0, ENABLED: 0, PAUSED: 1 };
 /** Conversations per Smart Inbox page — the API's minimum is 5. */
 const INBOX_PAGE = 5;
+/** How many autopilot posts and ad changes "What the autopilot did" reads. */
+const AUTOPILOT_PAGE = 50;
 
 /**
  * Every campaign the backend lists, each with its last-7-days metrics.
@@ -141,7 +151,7 @@ export default function useHomeData(days = 7, followerPlatform) {
   const [campaigns, setCampaigns] = useState({ loading: true, list: [] });
   const [posts, setPosts] = useState({ loading: true, list: [] });
   const [followers, setFollowers] = useState({ loading: true });
-  const [approvals, setApprovals] = useState({ loading: true, list: [] });
+  const [autopilot, setAutopilot] = useState({ loading: true, posts: [], actions: [] });
   // Connected social networks (app-side ids, publishing order) — the tab strip.
   const [networks, setNetworks] = useState([]);
   // The integrations read, kept so a new date range only reloads ad metrics.
@@ -262,51 +272,91 @@ export default function useHomeData(days = 7, followerPlatform) {
     }
   }, [activeBrandId, days, followerPlatform]);
 
-  // ── Waiting for approval (autopilot posts: drafting + pending) ─────────────
-  const loadApprovals = useCallback(async () => {
-    const res = await fetchAutopilotPosts({ brandId: activeBrandId });
-    setApprovals({ loading: false, list: res?.posts || [], total: res?.total ?? (res?.posts || []).length });
+  // ── What the autopilot did (posting autopilot + ads autopilot) ─────────────
+  // Two reads that land together; when one fails its half says so and the
+  // other still shows.
+  const readAutopilot = useCallback(async () => {
+    const brand = { brandId: activeBrandId };
+    const [p, a] = await Promise.allSettled([
+      fetchAutopilotPosts({ ...brand, status: "all", perPage: AUTOPILOT_PAGE }),
+      fetchAutopilotActions({ ...brand, perPage: AUTOPILOT_PAGE }),
+    ]);
+    return {
+      loading: false,
+      posts: p.status === "fulfilled" ? p.value?.posts || [] : [],
+      postsError: p.status === "rejected" ? p.reason?.message : undefined,
+      actions: a.status === "fulfilled" ? a.value?.actions || [] : [],
+      actionsError: a.status === "rejected" ? a.reason?.message : undefined,
+    };
   }, [activeBrandId]);
 
   useEffect(() => {
     if (!activeBrandId) return;
     let alive = true;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- reset before a brand switch reloads
-    setApprovals({ loading: true, list: [] });
-    fetchAutopilotPosts({ brandId: activeBrandId })
-      .then((res) => alive && setApprovals({ loading: false, list: res?.posts || [], total: res?.total ?? (res?.posts || []).length }))
-      .catch((err) => alive && setApprovals({ loading: false, error: err.message, list: [] }));
+    setAutopilot({ loading: true, posts: [], actions: [] });
+    readAutopilot().then((next) => alive && setAutopilot(next));
     return () => {
       alive = false;
     };
-  }, [activeBrandId]);
+  }, [activeBrandId, readAutopilot]);
 
   /**
-   * Approve (`approve`), turn down (`reject`) or approve every pending post
-   * (`approve-all`, `id` = the ids shown). Approved and turned-down posts
-   * leave the list.
-   * @returns {Promise<number>} how many posts were approved
+   * Answer something waiting for the owner, then read both lists again.
+   *   kind "post": action "approve" | "reject"
+   *   kind "ad":   action "approve" | "dismiss" → the server's {action}
    */
-  const decideApproval = useCallback(
-    async (action, id) => {
-      setApprovals((a) => ({ ...a, busy: id ?? action }));
+  const decideAutopilot = useCallback(
+    async (kind, action, id) => {
+      const key = `${kind}:${id}`;
+      setAutopilot((s) => ({ ...s, busy: key }));
+      const brand = { brandId: activeBrandId };
       try {
-        let approved = 0;
-        if (action === "approve-all") {
-          approved = (await approveAllAutopilotPosts(id, { brandId: activeBrandId }))?.approved ?? 0;
-        } else if (action === "approve") {
-          await approveAutopilotPost(id, { brandId: activeBrandId });
-          approved = 1;
+        let res;
+        if (kind === "post") {
+          res = action === "approve" ? await approveAutopilotPost(id, brand) : await rejectAutopilotPost(id, brand);
         } else {
-          await rejectAutopilotPost(id, { brandId: activeBrandId });
+          res = action === "approve" ? await approveAutopilotAction(id, brand) : await dismissAutopilotAction(id, brand);
+          // The Ad Intelligence sub-nav's waiting count reads again.
+          pingAutopilot();
         }
-        await loadApprovals();
-        return approved;
+        const next = await readAutopilot();
+        setAutopilot(next);
+        return res;
       } finally {
-        setApprovals((a) => ({ ...a, busy: undefined }));
+        setAutopilot((s) => ({ ...s, busy: undefined }));
       }
     },
-    [activeBrandId, loadApprovals],
+    [activeBrandId, readAutopilot],
+  );
+
+  /**
+   * "Approve all": the pending posts in `postIds`, and — when `ads` — every
+   * ad change waiting (the ads endpoint takes no ids). Both run even if one
+   * fails; then both lists are read again.
+   * @returns {Promise<{posts?: number, actions?: object[], errors: string[]}>}
+   */
+  const approveAllAutopilot = useCallback(
+    async ({ postIds = [], ads = false }) => {
+      setAutopilot((s) => ({ ...s, busy: "all" }));
+      const brand = { brandId: activeBrandId };
+      try {
+        const [p, a] = await Promise.allSettled([
+          postIds.length ? approveAllAutopilotPosts(postIds, brand) : null,
+          ads ? approveAllAutopilotActions(brand) : null,
+        ]);
+        if (ads) pingAutopilot();
+        setAutopilot(await readAutopilot());
+        return {
+          posts: postIds.length && p.status === "fulfilled" ? p.value?.approved ?? 0 : undefined,
+          actions: ads && a.status === "fulfilled" ? a.value?.actions ?? [] : undefined,
+          errors: [p, a].filter((r) => r.status === "rejected").map((r) => r.reason?.message),
+        };
+      } finally {
+        setAutopilot((s) => ({ ...s, busy: undefined }));
+      }
+    },
+    [activeBrandId, readAutopilot],
   );
 
   /** Smart Inbox "See more": the next page of conversations, appended. */
@@ -338,9 +388,10 @@ export default function useHomeData(days = 7, followerPlatform) {
     posts,
     networks,
     followers,
-    approvals,
+    autopilot,
     loadMoreInbox,
     refreshFollowerCounts,
-    decideApproval,
+    decideAutopilot,
+    approveAllAutopilot,
   };
 }

@@ -25,6 +25,18 @@ const nextConfig = {
       { source: '/ads-analytics', destination: '/ads-content/analytics', permanent: false },
     ];
   },
+  // Public SmartLink pages live at app.creativeklux.com/sl/{slug} (the
+  // backend's SMARTLINK_PUBLIC_BASE). The API renders the page, so this only
+  // passes /sl/... through to it — page, button clicks (/go/{block}) and email
+  // sign-ups (/subscribe). A rewrite, not a redirect, so the address bar stays
+  // on app.creativeklux.com; beforeFiles so it wins over any page or not-found.
+  async rewrites() {
+    return {
+      beforeFiles: [
+        { source: '/sl/:path*', destination: 'https://api.creativeklux.com/api/sl/:path*' },
+      ],
+    };
+  },
   images: {
     remotePatterns: [
       // Production image CDN

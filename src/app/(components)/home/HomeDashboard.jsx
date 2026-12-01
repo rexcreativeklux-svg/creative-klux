@@ -46,6 +46,7 @@ import {
   Flame,
   Heart,
   Inbox,
+  Info,
   MessageCircle,
   Repeat2,
   Sparkles,
@@ -229,7 +230,7 @@ function followerKpi(followers, tab, rangeDays) {
     return {
       ...k,
       value: fmtK(f.total ?? 0),
-      note: `followers · growth shows after 7 days of tracking${f.tracking_since ? ` (since ${shortDate(f.tracking_since)})` : ""}`,
+      note: `Followers · growth shows after 7 days of tracking${f.tracking_since ? ` (since ${shortDate(f.tracking_since)})` : ""}.`,
       series,
     };
   }
@@ -289,8 +290,13 @@ function KpiCard({ k }) {
       ) : (
         <div className="kpi-val">
           <span className="kpi-num">{k.value}</span>
+          {k.note && (
+            <span className="info-tip" tabIndex={0} aria-label={k.note}>
+              <Info size={14} aria-hidden="true" />
+              <span className="info-tip-box" role="tooltip">{k.note}</span>
+            </span>
+          )}
           {k.delta && <span className={k.deltaBad ? "down" : "up"}>{k.delta}</span>}
-          {k.note && <span className="tiny">{k.note}</span>}
         </div>
       )}
     </div>
@@ -349,7 +355,9 @@ function exportChartCsv(chart, metric, range) {
 export default function HomeDashboard() {
   const [picked, setPlatform] = useState("All");
   const [metric, setMetric] = useState("Likes");
-  const [range, setRange] = useState(RANGES[0]);
+  // Opens on the last 30 days — a week is too thin a window to read a trend from
+  // on first load. The picker still offers 7 / 14 / 90.
+  const [range, setRange] = useState(RANGES.find((r) => r.days === 30));
   const [downloading, setDownloading] = useState(false);
   const { inbox, campaigns, posts, networks, followers, approvals, loadMoreInbox, refreshFollowerCounts, decideApproval } =
     useHomeData(range.days, FOLLOWER_TABS[picked]);
@@ -477,7 +485,7 @@ export default function HomeDashboard() {
         color: "#1447e6", tint: "#eef2fd", ring: "#c9d6fb", glyph: "★",
         loading: loadingAds,
         value: noAds ? "–" : count(conv ?? 0),
-        note: noAds ? "No ad campaigns" : span,
+        note: noAds ? "No ad campaigns" : `Conversions from your ads, ${span}`,
       },
       {
         label: "Cost per conversion",
@@ -488,7 +496,7 @@ export default function HomeDashboard() {
           ? "No ad campaigns"
           : !conv
             ? `${amount(spend ?? 0)} spent, no conversions yet`
-            : `spend ÷ conversions, ${span} · currency not sent by backend`,
+            : `Spend ÷ conversions, ${span} · currency not sent by backend`,
       },
     ];
   }, [rawPosts, period, range, vs, ads, posts.loading, campaigns.loading, followers, tab]);

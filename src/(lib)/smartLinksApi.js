@@ -1,7 +1,9 @@
 // smartLinksApi.js
 // ─────────────────────────────────────────────────────────────────────────────
 // Every SmartLinks endpoint ("SmartLinks and Smart Inbox API.md", Nov 25 2026).
-// Base /api/smart-links; public pages live at /api/sl/{slug} (the link's `url`).
+// Base /api/smart-links; public pages live at app.creativeklux.com/sl/{slug}
+// (the link's `url`), passed through to the API's /api/sl/{slug} by the rewrite
+// in next.config.mjs.
 //
 // Shapes checked against the live API on 2026-11-25:
 //   list       {links[], counts{all,live,draft}, templates[]}

@@ -22,8 +22,9 @@
 //     Smart Inbox         smart-inbox/summary + conversations
 //     follower growth     dashboard/followers (Facebook Pages + Instagram),
 //     + by platform       saved once a day; growth needs 7 recorded days
-//     waiting for         autopilot/posts (drafting + pending), approve one,
-//     approval            approve all, or reject
+//     what the autopilot  autopilot/posts + ads-autopilot/actions: what waits
+//     did                 for you (approve / reject / dismiss) and the last
+//                         14 days of both autopilots (AutopilotActivity.jsx)
 //     Monday report       built from all of the above, downloadable as PDF
 //
 //   Left off until the backend has it: the AI action (scale / test / pause)
@@ -68,6 +69,7 @@ import {
 } from "@/app/(components)/insights/networkInsights";
 import { unavailableReason } from "@/(lib)/postMetrics";
 import useHomeData from "./useHomeData";
+import AutopilotActivity from "./AutopilotActivity";
 import { buildReport, downloadReportPdf } from "./mondayReport";
 import "./homeDashboard.css";
 
@@ -194,7 +196,6 @@ function SectionNote({ children, action }) {
 /** How many each list shows before its "See more". */
 const TABLE_COUNT = 5;
 const POSTS_COUNT = 6;
-const APPROVALS_COUNT = 3;
 
 // ── Followers ───────────────────────────────────────────────────────────────
 
@@ -244,11 +245,6 @@ function followerKpi(followers, tab, rangeDays) {
     series,
   };
 }
-
-// ── Waiting for approval ────────────────────────────────────────────────────
-
-const whenText = (iso) =>
-  iso ? new Date(iso).toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "";
 
 /** "See more (6 of 23)" / "Show less" — only when there's more than is shown. */
 function SeeMore({ shown, total, open, onToggle }) {
@@ -364,41 +360,23 @@ export default function HomeDashboard() {
   // on first load. The picker still offers 7 / 14 / 90.
   const [range, setRange] = useState(RANGES.find((r) => r.days === 30));
   const [downloading, setDownloading] = useState(false);
-  const { inbox, campaigns, posts, networks, followers, approvals, loadMoreInbox, refreshFollowerCounts, decideApproval } =
+  const { inbox, campaigns, posts, networks, followers, autopilot, loadMoreInbox, refreshFollowerCounts, decideAutopilot, approveAllAutopilot } =
     useHomeData(range.days, FOLLOWER_TABS[picked]);
   const { activeBrand } = useAuth();
   const router = useRouter();
   // Which lists are expanded by their "See more".
-  const [showAll, setShowAll] = useState({ ads: false, posts: false, approvals: false });
+  const [showAll, setShowAll] = useState({ ads: false, posts: false });
   const toggleAll = (key) => setShowAll((s) => ({ ...s, [key]: !s[key] }));
 
-  // "?panel=approval" (the "posts waiting" notification): once the approvals
-  // have loaded, bring that card into view. Read from the URL in the effect so
-  // a later visit with the param scrolls again.
+  // "?panel=approval" (the "posts waiting" notification): once the autopilot
+  // card has loaded, bring it into view. Read from the URL in the effect so a
+  // later visit with the param scrolls again.
   const approvalRef = useRef(null);
   useEffect(() => {
-    if (approvals.loading) return;
+    if (autopilot.loading) return;
     if (new URLSearchParams(window.location.search).get("panel") !== "approval") return;
     approvalRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-  }, [approvals.loading]);
-
-  // Waiting for approval: approve one / all, or turn one down.
-  const pending = approvals.list.filter((p) => p.status === "pending");
-  const decide = async (action, id, post) => {
-    try {
-      const approved = await decideApproval(action, id);
-      if (action === "reject") toast.success("Post turned down — it won't go out.");
-      else if (action === "approve-all") toast.success(`${approved} post${approved === 1 ? "" : "s"} approved.`);
-      else
-        toast.success(
-          post?.scheduled_at && new Date(post.scheduled_at) > new Date()
-            ? `Approved — it goes out ${whenText(post.scheduled_at)}.`
-            : "Approved — it goes out within a couple of minutes.",
-        );
-    } catch (err) {
-      toast.error(err.message);
-    }
-  };
+  }, [autopilot.loading]);
 
   const tabs = useMemo(() => platformTabs(networks), [networks]);
   const shownTabs = tabs.slice(0, VISIBLE_TABS + 1);
@@ -851,72 +829,16 @@ export default function HomeDashboard() {
         </section>
       </div>
 
-      {/* ── Approvals, ad campaigns, best time ──────────────────────── */}
+      {/* ── What the autopilot did, ad campaigns, best time ─────────── */}
       <div className="flex-row">
-        <section ref={approvalRef} id="approval" className="card card-pad stack" style={{ flex: "1 1 360px", scrollMarginTop: 80 }}>
-          <CardHead icon={Sparkles} color="#7c3aed" title="Waiting for approval" sub="Posts your copilots planned, waiting for your OK">
-            {pending.length > 1 && (
-              <button className="btn btn-sm btn-primary" disabled={!!approvals.busy} onClick={() => decide("approve-all", pending.map((p) => p.id))}>
-                {approvals.busy === "approve-all" ? "Approving…" : `Approve all (${pending.length})`}
-              </button>
-            )}
-          </CardHead>
-          {approvals.loading ? (
-            <KluxLoader label="Checking for posts to approve" />
-          ) : approvals.error ? (
-            <SectionNote>{approvals.error}</SectionNote>
-          ) : !approvals.list.length ? (
-            <SectionNote action={<Link href="/copilot" className="btn btn-sm">Set up Autopilot</Link>}>
-              Nothing waiting. Turn on Autopilot for a copilot and it plans and designs your week&apos;s posts, then asks you here before they go out.
-            </SectionNote>
-          ) : (
-            <>
-              {(showAll.approvals ? approvals.list : approvals.list.slice(0, APPROVALS_COUNT)).map((p) => {
-                const drafting = p.status === "drafting";
-                const nets = [...new Set((p.targets || []).map((t) => networkName(t.platform)))].join(", ");
-                return (
-                  <div key={p.id} className="mini-row" style={{ alignItems: "flex-start" }}>
-                    {p.image_url ? (
-                      <a href={p.image_url} target="_blank" rel="noreferrer" title="Open the design">
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img src={p.image_url} alt="" style={{ width: 44, height: 44, borderRadius: 8, objectFit: "cover", display: "block" }} />
-                      </a>
-                    ) : (
-                      <span className="avatar" style={{ width: 44, height: 44, borderRadius: 8, background: "var(--brand-tint)", color: "var(--brand)" }}>
-                        <Sparkles size={16} />
-                      </span>
-                    )}
-                    <span className="grow stack" style={{ gap: 2, minWidth: 0 }}>
-                      <span className="ellipsis" style={{ fontSize: 12, fontWeight: 600 }}>{p.headline || p.idea || "Untitled post"}</span>
-                      {p.caption && <span className="ellipsis" style={{ fontSize: 12, color: "var(--text-3)" }}>{p.caption}</span>}
-                      <span className="tiny">
-                        {[p.copilot?.name, nets, whenText(p.scheduled_at)].filter(Boolean).join(" · ")}
-                      </span>
-                      {drafting ? (
-                        <span className="pill pill-blue" style={{ alignSelf: "flex-start", marginTop: 4 }}>Designing…</span>
-                      ) : (
-                        <span className="row" style={{ gap: 6, marginTop: 4 }}>
-                          <button className="btn btn-sm btn-primary" disabled={!!approvals.busy} onClick={() => decide("approve", p.id, p)}>
-                            {approvals.busy === p.id ? "…" : "Approve"}
-                          </button>
-                          <button className="btn btn-sm" disabled={!!approvals.busy} onClick={() => decide("reject", p.id)}>
-                            Reject
-                          </button>
-                        </span>
-                      )}
-                    </span>
-                  </div>
-                );
-              })}
-              <SeeMore
-                shown={showAll.approvals ? approvals.list.length : Math.min(APPROVALS_COUNT, approvals.list.length)}
-                total={approvals.list.length}
-                open={showAll.approvals}
-                onToggle={() => toggleAll("approvals")}
-              />
-            </>
-          )}
-        </section>
+        <AutopilotActivity
+          ref={approvalRef}
+          autopilot={autopilot}
+          decide={decideAutopilot}
+          approveAll={approveAllAutopilot}
+          networkName={networkName}
+          style={{ flex: "1 1 360px", scrollMarginTop: 80 }}
+        />
 
         <section className="card stack" style={{ flex: "2 1 540px", minWidth: 0, padding: "14px 0 4px", gap: 8 }}>
           <CardHead

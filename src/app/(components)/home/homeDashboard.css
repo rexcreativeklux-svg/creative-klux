@@ -179,6 +179,24 @@
 @media (prefers-reduced-motion: reduce) { .ck-home .kpi-skel { animation: none; } }
 /* Expanded campaigns scroll inside the card, so the row beside it keeps its height. */
 .ck-home .see-more { align-self: center; margin: 2px 0 6px; }
+
+/* ---------- What the autopilot did (AutopilotActivity.jsx) ---------- */
+.ck-home .seg.seg-sm button { min-height: 26px; padding: 0 9px; font-size: 12px; }
+.ck-home .ap-needs { display: flex; flex-direction: column; padding: 10px 12px; border: 1px solid var(--brand-ring); border-radius: 12px; background: color-mix(in srgb, var(--brand-tint) 55%, var(--panel)); }
+.ck-home .ap-needs-h { font-size: 11px; font-weight: 700; color: var(--brand); }
+.ck-home .ap-needs .ap-row + .ap-row { border-top: 1px solid var(--brand-ring); }
+.ck-home .ap-history { display: flex; flex-direction: column; }
+.ck-home .ap-day { display: block; font-size: 11px; font-weight: 700; color: var(--muted); margin: 10px 0 0; }
+.ck-home .ap-history > div:first-child .ap-day { margin-top: 0; }
+.ck-home .ap-row { display: flex; gap: 10px; align-items: flex-start; padding: 10px 0; }
+.ck-home .ap-line { border-top: 1px solid var(--line-2); }
+.ck-home .ap-tile { width: 28px; height: 28px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+.ck-home .ap-thumb { width: 28px; height: 28px; border-radius: 8px; object-fit: cover; flex: none; display: block; }
+.ck-home .ap-title { display: block; font-size: 12.5px; font-weight: 600; line-height: 1.4; color: var(--text); overflow-wrap: anywhere; }
+.ck-home .ap-detail { margin: 2px 0 0; font-size: 11.5px; line-height: 1.45; color: var(--muted); }
+.ck-home .ap-error { color: var(--red); }
+.ck-home .ap-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 5px; font-size: 11px; color: var(--muted); }
+.ck-home .ap-meta b { font-weight: 600; color: var(--text-2); }
 /* Expanded top posts wrap onto rows instead of one long sideways strip. */
 .ck-home .posts.posts-all { flex-wrap: wrap; overflow-x: visible; }
 .ck-home .note { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 14px; border: 1px dashed var(--input); border-radius: 10px; font-size: 12px; color: var(--muted); line-height: 1.45; }

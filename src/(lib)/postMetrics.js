@@ -43,9 +43,12 @@ export function readMetrics(metrics) {
 /** A number the backend sent, or undefined (numeric strings count). */
 export const numeric = (value) => {
   if (typeof value === "number") return value;
-  if (typeof value === "string" && value !== "" && !Number.isNaN(Number(value)))
-    return Number(value);
-  return undefined;
+  if (typeof value !== "string") return undefined;
+  // Networks sometimes send counts as text: "12", "1,234", " 56 ". Thousands
+  // commas and spaces are dropped; anything else ("N/A", "1.2K") isn't a
+  // number and stays undefined, so it's never shown as a made-up figure.
+  const s = value.replace(/[,\s]/g, "");
+  return s !== "" && !Number.isNaN(Number(s)) ? Number(s) : undefined;
 };
 
 /** How a value is shown. `ctr` is a percentage; the rest are counts. */

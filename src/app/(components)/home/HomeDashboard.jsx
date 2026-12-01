@@ -66,6 +66,7 @@ import {
   roleValue,
   within,
 } from "@/app/(components)/insights/networkInsights";
+import { unavailableReason } from "@/(lib)/postMetrics";
 import useHomeData from "./useHomeData";
 import { buildReport, downloadReportPdf } from "./mondayReport";
 import "./homeDashboard.css";
@@ -290,13 +291,17 @@ function KpiCard({ k }) {
       ) : (
         <div className="kpi-val">
           <span className="kpi-num">{k.value}</span>
-          {k.note && (
-            <span className="info-tip" tabIndex={0} aria-label={k.note}>
+          {/* The ⓘ shows the comparison with the period before when there is
+              one (green up, red down); otherwise what the card counts and why
+              it may be empty. */}
+          {(k.delta || k.note) && (
+            <span className="info-tip" tabIndex={0} aria-label={k.delta || k.note}>
               <Info size={14} aria-hidden="true" />
-              <span className="info-tip-box" role="tooltip">{k.note}</span>
+              <span className="info-tip-box" role="tooltip">
+                {k.delta ? <span className={k.deltaBad ? "down" : "up"}>{k.delta}</span> : k.note}
+              </span>
             </span>
           )}
-          {k.delta && <span className={k.deltaBad ? "down" : "up"}>{k.delta}</span>}
         </div>
       )}
     </div>
@@ -445,8 +450,27 @@ export default function HomeDashboard() {
 
     const loadingPosts = posts.loading;
     const loadingAds = campaigns.loading;
-    const postsNote = !cur.length ? `No posts published in the last ${range.days} days` : undefined;
     const span = range.name.toLowerCase();
+    // Every post card explains what it counts, plus why it's empty when it is.
+    // When a network sends a reason instead of numbers (TikTok and Pinterest
+    // answer `metrics: null` with one), the card shows that reason, per network.
+    const reasons = [
+      ...new Map(
+        cur
+          .map((p) => [p.platform, unavailableReason(p)])
+          .filter(([, r]) => r)
+          .map(([platform, r]) => [`${platform}|${r}`, `${networkName(platform)}: ${r}`]),
+      ).values(),
+    ];
+    const postsNote = (what, value) =>
+      `${what}, from posts published in the ${span}.` +
+      (value !== undefined
+        ? ""
+        : !cur.length
+          ? ` No posts were published in the ${span}.`
+          : reasons.length
+            ? ` ${reasons.join(" · ")}`
+            : ` Your networks haven't sent these numbers for the ${cur.length} post${cur.length === 1 ? "" : "s"} published in that time.`);
 
     return [
       {
@@ -456,7 +480,7 @@ export default function HomeDashboard() {
         value: inter === undefined ? "–" : fmtK(inter),
         delta: deltaText(pctChange(inter, interPrev), "%", vs),
         deltaBad: inter !== undefined && interPrev !== undefined && inter < interPrev,
-        note: inter === undefined ? postsNote : undefined,
+        note: postsNote("Likes, comments, shares and saves added up", inter),
         series: daily(interactionsOf),
       },
       followerKpi(followers, tab, range.days),
@@ -467,7 +491,7 @@ export default function HomeDashboard() {
         value: seen === undefined ? "–" : fmtK(seen),
         delta: deltaText(pctChange(seen, seenPrev), "%", vs),
         deltaBad: seen !== undefined && seenPrev !== undefined && seen < seenPrev,
-        note: seen === undefined ? postsNote : undefined,
+        note: postsNote("Views, or reach where a network doesn't count views", seen),
         series: daily(views),
       },
       {
@@ -477,7 +501,7 @@ export default function HomeDashboard() {
         value: rate === undefined ? "–" : `${rate.toFixed(1)}%`,
         delta: rate !== undefined && ratePrev !== undefined ? deltaText(rate - ratePrev, "pts", vs) : null,
         deltaBad: rate !== undefined && ratePrev !== undefined && rate < ratePrev,
-        note: rate === undefined ? postsNote : undefined,
+        note: postsNote("The average engagement rate of each post", rate),
         series: daily(engagementOf),
       },
       {

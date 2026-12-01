@@ -136,6 +136,7 @@
 .ck-home .info-tip:hover .info-tip-box, .ck-home .info-tip:focus-visible .info-tip-box { opacity: 1; visibility: visible; }
 .ck-home .up { font-size: 11px; font-weight: 600; color: var(--green); }
 .ck-home .down { font-size: 11px; font-weight: 600; color: var(--red); }
+.ck-home .info-tip-box .up, .ck-home .info-tip-box .down { font-size: inherit; }
 
 .ck-home .chart-wrap { display: flex; gap: 8px; }
 .ck-home .yticks { display: flex; flex-direction: column; justify-content: space-between; font-size: 11px; color: var(--muted); padding-bottom: 22px; text-align: right; min-width: 36px; }

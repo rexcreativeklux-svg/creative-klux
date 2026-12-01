@@ -75,7 +75,7 @@ export default function AdPerformancePage() {
 
   return (
     <div style={{ fontFamily: "Inter, system-ui, sans-serif" }} className="pb-16">
-      <div className="max-w-305 mx-auto flex flex-col gap-5">
+      <div className="flex flex-col gap-5">
         <Header
           brand={data?.brand ?? brandName}
           periodDays={loading ? days : data?.periodDays}

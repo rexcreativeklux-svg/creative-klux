@@ -8,6 +8,7 @@
 import { useState } from "react";
 import { Card, Chip, Empty, PlatIcon, STATUS, costOf, dayLabel, int, money, money0, unitFor, verdictOf } from "./shared";
 import { typeIcon } from "./BudgetMap";
+import Skeleton from "@/app/(components)/skeletons/Skeleton";
 
 /* ─── four totals (for the account on screen) ─────────────────── */
 
@@ -160,7 +161,24 @@ export function CampaignTable({ account, overview, settings, goal, error, loadin
       </div>
 
       {loading ? (
-        <Empty>Loading campaigns…</Empty>
+        <div className="flex flex-col" aria-busy="true" aria-label="Loading campaigns">
+          <div className="grid grid-cols-[2fr_repeat(5,minmax(0,1fr))] gap-4 border-b border-gray-200 px-3 pb-2.5">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <Skeleton key={i} className="h-2.5 w-16" tone="soft" />
+            ))}
+          </div>
+          {Array.from({ length: 4 }).map((_, r) => (
+            <div key={r} className="grid grid-cols-[2fr_repeat(5,minmax(0,1fr))] items-center gap-4 border-b border-gray-100 px-3 py-4">
+              <div className="flex flex-col gap-1.5">
+                <Skeleton className="h-3 w-3/4" />
+                <Skeleton className="h-2.5 w-1/3" tone="soft" />
+              </div>
+              {Array.from({ length: 5 }).map((_, c) => (
+                <Skeleton key={c} className="h-3 w-2/3" tone="soft" />
+              ))}
+            </div>
+          ))}
+        </div>
       ) : error ? (
         <Empty title="Campaign details couldn't be loaded">{error}</Empty>
       ) : (!account || cs.length === 0) && (overview?.live_campaigns ?? 0) > 0 && settings?.manage !== "all" ? (

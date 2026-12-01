@@ -20,6 +20,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Activity, Loader2, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
+import { SkeletonStatRow, SkeletonTable } from "@/app/(components)/skeletons/PageSkeleton";
 import { useAuth } from "@/context/AuthContext";
 import {
   approveAllAutopilotActions,
@@ -264,7 +265,7 @@ export default function AdsAutopilotPage() {
 
   return (
     <div style={{ fontFamily: "Inter, system-ui, sans-serif" }} className="pb-16">
-      <div className="mx-auto flex max-w-305 flex-col gap-5">
+      <div className="flex flex-col gap-5">
         {/* Header */}
         <div className="flex flex-wrap items-center justify-between gap-3.5">
           <div className="flex items-center gap-3.5">
@@ -313,8 +314,27 @@ export default function AdsAutopilotPage() {
         {ov.error && <ErrorNote onRetry={load}>{ov.error}</ErrorNote>}
 
         {!activeBrandId ? null : ov.loading && !ov.data ? (
-          <div className="flex justify-center py-16">
-            <Loader2 className="h-6 w-6 animate-spin text-[#1447e6]" />
+          <div className="flex flex-col gap-5" aria-busy="true" aria-label="Loading the ads autopilot">
+            {/* The dark budget map + waiting panel */}
+            <div className="grid grid-cols-1 overflow-hidden rounded-[22px] bg-[#0b1430] min-[1000px]:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
+              <div className="flex flex-col gap-4 p-6.5">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="h-4 w-36 animate-pulse rounded bg-white/10" />
+                  <div className="h-8 w-72 max-w-[60%] animate-pulse rounded-xl bg-white/10" />
+                </div>
+                <div className="h-16 animate-pulse rounded-xl bg-white/6" />
+                <div className="h-16 animate-pulse rounded-xl bg-white/6" />
+                <div className="h-3 w-3/4 animate-pulse rounded bg-white/10" />
+                <div className="mt-2 h-4 w-1/2 animate-pulse rounded bg-white/10" />
+              </div>
+              <div className="flex flex-col gap-3 bg-[#111d45] p-6.5">
+                <div className="h-4 w-32 animate-pulse rounded bg-white/10" />
+                <div className="h-3 w-full animate-pulse rounded bg-white/6" />
+                <div className="h-3 w-2/3 animate-pulse rounded bg-white/6" />
+              </div>
+            </div>
+            <SkeletonStatRow count={4} columns="grid-cols-1 sm:grid-cols-2 xl:grid-cols-4" />
+            <SkeletonTable rows={4} columns={6} />
           </div>
         ) : (
           <>

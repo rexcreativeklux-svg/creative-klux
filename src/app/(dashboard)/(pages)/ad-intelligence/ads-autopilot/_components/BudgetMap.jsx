@@ -266,8 +266,9 @@ export default function BudgetMap({
 
             <div className="mt-auto border-t border-white/8 pt-4 text-[15px] leading-relaxed text-[#dbe3f7]">
               {campaignsLoading ? (
-                <span className="inline-flex items-center gap-2 text-[13.5px] text-[#a5b4d8]">
-                  <Loader2 className="h-4 w-4 animate-spin" /> Reading your campaigns…
+                <span className="flex flex-col gap-2" aria-busy="true" aria-label="Reading your campaigns">
+                  <span className="block h-3.5 w-4/5 animate-pulse rounded bg-white/10" />
+                  <span className="block h-3.5 w-1/2 animate-pulse rounded bg-white/10" />
                 </span>
               ) : campaignsError ? (
                 <span className="flex items-start gap-2 text-[13.5px] text-[#fecaca]">

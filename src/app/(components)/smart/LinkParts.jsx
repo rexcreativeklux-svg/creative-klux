@@ -15,9 +15,8 @@ import { TEMPLATES, shortUrl, slugError, slugify } from "./linkBlocks";
 import { PhonePreview } from "./PhonePreview";
 
 /**
- * The public address minus the link's own part, e.g. "api.creativeklux.com/api/sl/"
- * — read from an address the backend sent, so it follows SMARTLINK_PUBLIC_BASE
- * (and becomes "creativeklux.link/" when the backend switches to it).
+ * The public address minus the link's own part, e.g. "app.creativeklux.com/sl/"
+ * — read from an address the backend sent, so it follows SMARTLINK_PUBLIC_BASE.
  */
 export function prefixFrom(url, slug) {
   const s = String(url || "").replace(/^https?:\/\//, "");

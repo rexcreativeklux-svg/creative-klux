@@ -241,6 +241,10 @@ function expandMagicHistoryRecord(record) {
   const base = {
     generationId,
     prompt: record.prompt ?? null,
+    // The post / ad text written for this run, in the shape saved designs use
+    // (see (lib)/designCopy). One per record, so a batch shares it; null on
+    // anything made before the backend wrote copy.
+    copy: record.copy ?? null,
     tool: record.tool ?? null,
     status: record.status ?? null,
     createdAt: record.generated_at || record.created_at || null,

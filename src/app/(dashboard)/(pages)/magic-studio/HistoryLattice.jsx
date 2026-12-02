@@ -48,10 +48,9 @@ import {
   saveUrlToGallery,
 } from "@/app/(components)/product-studio/saveToGallery";
 import { useAuth } from "@/context/AuthContext";
-import CreatePostComposer from "@/app/(components)/composer/CreatePostComposer";
-import CreateAdComposer from "@/app/(components)/composer/CreateAdComposer";
-import { AD_NETWORKS } from "@/app/(components)/content/socialPlatformScope";
+import { usePublishFlow } from "@/app/(components)/composer/PublishFlow";
 import GeneratingArt from "./GeneratingArt";
+import ResultDetailsDrawer from "./ResultDetailsDrawer";
 import { toolById } from "./magicTools";
 import { generationIdOf } from "./useMagicHistory";
 
@@ -380,30 +379,19 @@ export default function HistoryLattice({
   // taken as a prop: this lattice is rendered by the tool page AND is about to
   // be one more surface offering the same action, and threading an uploader
   // through every one of them is a prop that exists only to be passed on.
-  const { uploadMedia, fetchIntegrations } = useAuth();
+  const { uploadMedia } = useAuth();
   const [menu, setMenu] = useState(null); // { item, x, y }
-  // Publish → Ad campaign: the result going into a new campaign, and the brand's
-  // connected ad networks (looked up first, so the flow opens on one of them).
-  const [campaignItem, setCampaignItem] = useState(null);
-  const [adNetworks, setAdNetworks] = useState([]);
-  const openCampaign = async (item) => {
-    let ints = [];
-    try {
-      ints = (await fetchIntegrations?.()) || [];
-    } catch (err) {
-      console.error("❌ [magic-studio] couldn't load ad accounts:", err);
-    }
-    setAdNetworks(
-      ints
-        .map((i) => i.platform)
-        .filter((p) => AD_NETWORKS.some((n) => n.id === p)),
-    );
-    setCampaignItem(item);
+  // Publish ▸ Social post / Ad campaign → the composers, with the result's
+  // hosted file attached and its copy filled in.
+  const publish = usePublishFlow();
+  // The picture or clip open in the details drawer. Open-ness is separate from
+  // the item so the panel keeps its contents while it slides away.
+  const [detail, setDetail] = useState(null);
+  const [detailOpen, setDetailOpen] = useState(false);
+  const openDetail = (item) => {
+    setDetail(item);
+    setDetailOpen(true);
   };
-  // The result being published, or null. Held here rather than on the menu so
-  // the sheet survives the ⋯ closing under it — picking "Publish" dismisses the
-  // menu, and a modal keyed off menu state would go with it.
-  const [publishItem, setPublishItem] = useState(null);
   const [lightboxIndex, setLightboxIndex] = useState(null);
   // A text result open for reading. Its own viewer rather than the Lightbox,
   // which handles media and has no notion of a wall of prose.
@@ -433,6 +421,7 @@ export default function HistoryLattice({
     deleteLock.current = true;
     onDelete(deleteItem.id);
     setDeleteItem(null);
+    setDetailOpen(false);
   };
 
   // Once anything is ticked a click on a tile toggles it, and the ⋯ steps aside
@@ -528,9 +517,9 @@ export default function HistoryLattice({
         onCompare && item.type === "image" && item.url
           ? () => onCompare(item)
           : undefined,
-      onPublish: canPublish(item) ? () => setPublishItem(item) : undefined,
+      onPublish: canPublish(item) ? () => publish.openSocial(item) : undefined,
       onPublishCampaign: canPublish(item)
-        ? () => openCampaign(item)
+        ? () => publish.openCampaign(item)
         : undefined,
       onEmailToClient: item.url
         ? () => toast.info("Email to client is coming soon.")
@@ -663,7 +652,7 @@ export default function HistoryLattice({
                 aria-pressed={picking ? selection.isSelected(item.id) : undefined}
                 onClick={(event) => {
                   if (picking) selection.toggle(item.id, { range: event.shiftKey });
-                  else if (isMedia) openLightbox(item);
+                  else if (isMedia) openDetail(item);
                   // A transcript is the whole point of Audio to Text, and five
                   // clamped lines in a square tile is not somewhere you can
                   // read one — so a text tile opens into a reader.
@@ -816,11 +805,38 @@ export default function HistoryLattice({
         />
       )}
 
+      <ResultDetailsDrawer
+        item={detail}
+        isOpen={detailOpen}
+        // Escape reaches the drawer too while the lightbox or the delete
+        // confirmation is over it, and should only close the one on top.
+        onClose={() => {
+          if (lightboxIndex == null && !deleteItem) setDetailOpen(false);
+        }}
+        onExpand={() => openLightbox(detail)}
+        onDownload={() => handleDownload(detail)}
+        onPublish={
+          detail && canPublish(detail)
+            ? (kind) => {
+                setDetailOpen(false);
+                if (kind === "campaign") publish.openCampaign(detail);
+                else publish.openSocial(detail);
+              }
+            : undefined
+        }
+        onDelete={onDelete ? () => setDeleteItem(detail) : undefined}
+      />
+
       {lightboxIndex != null && mediaItems[lightboxIndex] && (
         <Lightbox
           items={mediaItems}
           index={lightboxIndex}
-          onIndexChange={setLightboxIndex}
+          // The drawer underneath follows, so closing lands on what you were
+          // looking at.
+          onIndexChange={(index) => {
+            setLightboxIndex(index);
+            setDetail(mediaItems[index]);
+          }}
           onClose={() => setLightboxIndex(null)}
           onDownload={handleDownload}
         />
@@ -847,34 +863,7 @@ export default function HistoryLattice({
         onCancel={() => setDeleteItem(null)}
       />
 
-      {/* Publishing — the Create new post composer (the same one Social
-          Content uses), opened with this result already attached: its hosted
-          URL is the post's media, nothing is uploaded again. The prompt it was
-          generated from seeds the AI text generator's topic — a prompt is an
-          instruction to the image model, not a caption, so it isn't put in the
-          post itself. */}
-      <CreatePostComposer
-        isOpen={!!publishItem}
-        onClose={() => setPublishItem(null)}
-        initialMedia={
-          publishItem ? { url: publishItem.url, type: publishItem.type } : null
-        }
-        aiTopic={publishItem?.prompt?.trim() || ""}
-      />
-
-      {/* Publish → Ad campaign — the Ads Content Create campaign flow, with
-          this result as the first ad's media (its hosted URL, no re-upload). */}
-      <CreateAdComposer
-        isOpen={!!campaignItem}
-        onClose={() => setCampaignItem(null)}
-        connected={adNetworks}
-        initialPlatform={adNetworks[0]}
-        initialMedia={
-          campaignItem
-            ? { url: campaignItem.url, type: campaignItem.type }
-            : null
-        }
-      />
+      {publish.composers}
     </>
   );
 }

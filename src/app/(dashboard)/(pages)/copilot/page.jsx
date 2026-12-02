@@ -73,13 +73,11 @@ function CopilotHome() {
     // bar for every route, so repeating it here would only add dead space.
     <div className="min-h-full pt-header flex flex-col bg-[#eef1f7] dark:bg-page">
       {/* ── Hero ──────────────────────────────────────────────────
-          Natural height: the ideas below sit in an inset, rounded panel now,
-          so they no longer need to line up with the sidebar's THEME hairline
-          (which is what the old measured --ck-rail-top height was for). */}
-      {/* Hero + ideas are centred vertically as one block, so the space above
-          and below is equal; the gaps between the elements are unchanged. */}
-      <div className="flex flex-1 flex-col justify-center">
-      <section className="flex flex-col items-center px-gutter pb-8">
+          Takes the height the ideas panel leaves and centres itself in it, so
+          the panel rests at the bottom of the page instead of floating above an
+          empty strip. The top padding is for short windows, where there is no
+          spare height to keep the heading off the header. */}
+      <section className="flex flex-1 flex-col items-center justify-center px-gutter pt-10 pb-8">
         <h1 className="text-center text-3xl md:text-[44px] md:leading-[1.2] font-bold text-gray-900">
           Give your
           <br />
@@ -113,7 +111,7 @@ function CopilotHome() {
       {/* A rounded, bordered panel inset from the page edges, holding
           its own header row (category tabs) and rounded idea cards — the same
           box treatment as the home page's Templates panel. */}
-      <section className="px-gutter pb-24 lg:pb-0">
+      <section className="px-gutter pb-24 lg:pb-6">
         <div className="w-full rounded-2xl border border-gray-200 bg-surface shadow-sm">
           {/* Header row — category tabs, left-aligned and dot-separated, with
               "View all" (the full template list) on the right */}
@@ -167,7 +165,6 @@ function CopilotHome() {
           </p>
         </div>
       </section>
-      </div>
     </div>
   );
 }

@@ -39,7 +39,8 @@ import {
 } from "lucide-react";
 import FullOverlayLoader from "@/app/(components)/loaders/full-overlay-loader";
 import { useAuth } from "@/context/AuthContext";
-import { usesTemplates } from "@/(lib)/design/creativeEngine";
+import { DEFAULT_DESIGN_COUNT, usesTemplates } from "@/(lib)/design/creativeEngine";
+import DesignCountSlider from "@/app/(components)/studio/DesignCountSlider";
 import {
   MIN_IMAGES,
   MAX_IMAGES,
@@ -85,6 +86,8 @@ const SocialImageForm = ({
   );
   const [importingBrand, setImportingBrand] = useState(false);
   const [generating, setGenerating] = useState(false);
+  // "Number of versions" — sent as `variations`, built 4 per request.
+  const [designCount, setDesignCount] = useState(DEFAULT_DESIGN_COUNT);
 
   // Which of the four this is. Lives on formData rather than in local state so
   // it survives the studio page remounting the form, and so the payload builder
@@ -651,11 +654,13 @@ const SocialImageForm = ({
         type_size: formData.size,
         images: imageUrls,
         templates: selectedTemplates,
+        // create-design builds this many; redesign makes one per template.
+        ...(usesTemplates() ? {} : { variations: designCount }),
         generatedAt: new Date().toISOString(),
       };
 
       // 4. STREAM BATCHES
-      const expectedCount = selectedTemplates.length;
+      const expectedCount = selectedTemplates.length || designCount;
       let isFirstBatch = true;
       const result = await generateCustomCreative(payload, (batch) => {
         if (!batch.ok) return;
@@ -1169,6 +1174,17 @@ const SocialImageForm = ({
           <p className="text-xs text-amber-600 text-right -mb-2">
             Select at least {MIN_IMAGES} images (max {MAX_IMAGES}) to generate.
           </p>
+        )}
+
+        {/* Number of versions — last step, create-design only. */}
+        {step >= 3 && !usesTemplates() && (
+          <DesignCountSlider
+            value={designCount}
+            onChange={setDesignCount}
+            disabled={generating}
+            className="pt-2"
+            accentClass="accent-emerald-600"
+          />
         )}
 
         {/* ── Navigation ── */}

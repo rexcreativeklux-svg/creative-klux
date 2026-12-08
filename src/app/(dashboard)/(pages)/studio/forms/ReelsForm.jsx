@@ -12,7 +12,8 @@ import ImageCropperModal from "@/app/(components)/ImageCropperModal";
 import MediaPickerModal from "@/app/(components)/MediaPickerModal";
 import BrandImagesStrip from "@/app/(components)/BrandImagesStrip";
 import { useAuth } from "@/context/AuthContext";
-import { usesTemplates } from "@/(lib)/design/creativeEngine";
+import { DEFAULT_DESIGN_COUNT, usesTemplates } from "@/(lib)/design/creativeEngine";
+import DesignCountSlider from "@/app/(components)/studio/DesignCountSlider";
 import {
   MAX_IMAGES,
   withinImageBounds,
@@ -97,6 +98,8 @@ const ReelsForm = ({
   const [brandUrl, setBrandUrl]             = useState(activeBrand?.url || activeBrand?.source_url || "");
   const [importingBrand, setImportingBrand] = useState(false);
   const [generating, setGenerating]         = useState(false);
+  // "Number of versions" — sent as `variations`, built 4 per request.
+  const [designCount, setDesignCount] = useState(DEFAULT_DESIGN_COUNT);
 
   // ── image/video asset state ───────────────────────────────────────────────
   const [imageSrc, setImageSrc]                 = useState([]);
@@ -516,11 +519,13 @@ const ReelsForm = ({
         type_size:    formData.size || null,
         images:       imageUrls,
         templates:    selectedTemplates,
+        // create-design builds this many; redesign makes one per template.
+        ...(usesTemplates() ? {} : { variations: designCount }),
         generatedAt:  new Date().toISOString(),
       };
 
       // 4. STREAM BATCHES
-      const expectedCount = selectedTemplates.length;
+      const expectedCount = selectedTemplates.length || designCount;
       let isFirstBatch = true;
       const result = await generateCustomCreative(payload, (batch) => {
         if (!batch.ok) return;
@@ -1022,6 +1027,17 @@ const ReelsForm = ({
               </button>
             </div>
           </div>
+        )}
+
+        {/* Number of versions — last step, create-design only. */}
+        {step >= 3 && !usesTemplates() && (
+          <DesignCountSlider
+            value={designCount}
+            onChange={setDesignCount}
+            disabled={generating}
+            className="pt-2"
+            accentClass="accent-emerald-600"
+          />
         )}
 
         {/* ── Navigation ── */}

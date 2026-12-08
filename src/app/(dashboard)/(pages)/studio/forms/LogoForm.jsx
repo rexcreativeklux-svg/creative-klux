@@ -11,7 +11,8 @@ import { FloatingAnimation, FloatingElements } from "@/app/(components)/Floating
 import ImageCropperModal from "@/app/(components)/ImageCropperModal";
 import MediaPickerModal from "@/app/(components)/MediaPickerModal";
 import BrandImagesStrip from "@/app/(components)/BrandImagesStrip";
-import { usesTemplates } from "@/(lib)/design/creativeEngine";
+import { DEFAULT_DESIGN_COUNT, usesTemplates } from "@/(lib)/design/creativeEngine";
+import DesignCountSlider from "@/app/(components)/studio/DesignCountSlider";
 import OptionChip from "./OptionChip";
 
 // ── Designer Creative theme color ─────────────────────────────────────────────
@@ -80,6 +81,8 @@ const LogoForm = ({
   const [brandUrl, setBrandUrl]             = useState(activeBrand?.url || activeBrand?.source_url || "");
   const [importingBrand, setImportingBrand] = useState(false);
   const [generating, setGenerating]         = useState(false);
+  // "Number of versions" — sent as `variations`, built 4 per request.
+  const [designCount, setDesignCount] = useState(DEFAULT_DESIGN_COUNT);
 
   // ── image / crop state ────────────────────────────────────────────────────
   const [imageSrc, setImageSrc]                     = useState([]);
@@ -391,11 +394,13 @@ const LogoForm = ({
           .map((f) => f?.sourceUrl || f?.previewUrl)
           .filter(Boolean),
         templates: selectedTemplates,
+        // create-design builds this many; redesign makes one per template.
+        ...(usesTemplates() ? {} : { variations: designCount }),
         generatedAt: new Date().toISOString(),
       };
 
       // 3. STREAM BATCHES — same progressive contract the socials use.
-      const expectedCount = selectedTemplates.length;
+      const expectedCount = selectedTemplates.length || designCount;
       let isFirstBatch = true;
       const result = await generateCustomCreative(payload, (batch) => {
         if (!batch.ok) return;
@@ -798,6 +803,17 @@ const LogoForm = ({
               </button>
             </div>
           </div>
+        )}
+
+        {/* Number of versions — last step, create-design only. */}
+        {step >= 3 && !usesTemplates() && (
+          <DesignCountSlider
+            value={designCount}
+            onChange={setDesignCount}
+            disabled={generating}
+            className="pt-2"
+            accentClass="accent-violet-600"
+          />
         )}
 
         {/* ── Navigation ─────────────────────────────────────────────── */}

@@ -16,6 +16,7 @@ import { cached, invalidate } from "@/(lib)/requestCache";
 import {
   CREATIVE_ENGINE,
   DEFAULT_DESIGN_COUNT,
+  DESIGNS_PER_REQUEST,
   usesTemplates,
 } from "@/(lib)/design/creativeEngine";
 import { renderDesignToDataUrl } from "@/(lib)/design/renderDesign";
@@ -2297,10 +2298,11 @@ export function AuthProvider({ children }) {
     // Requests go out sequentially and each one's designs stream back through
     // onBatchResult as soon as it finishes. redesign: ten templates per request
     // (10, then 10, … then the rest). create-design: the requested count
-    // (`variations`, default DEFAULT_DESIGN_COUNT) five per request, so
-    // 12 → 5, 5, 2.
+    // (`variations`, default DEFAULT_DESIGN_COUNT) DESIGNS_PER_REQUEST (4) per
+    // request — up to 4 goes in one request, anything more is queued:
+    // 10 → 4, 4, 2.
     const TEMPLATES_PER_BATCH = 10;
-    const DESIGNS_PER_BATCH = 5;
+    const DESIGNS_PER_BATCH = DESIGNS_PER_REQUEST;
     const batches = [];
     if (withTemplates) {
       const templateList = Array.isArray(templates) ? templates : [];

@@ -14,8 +14,22 @@ export const CREATIVE_ENGINE = "create-design";
 export const usesTemplates = (engine = CREATIVE_ENGINE) => engine === "redesign";
 
 /**
- * How many designs create-design builds when the caller doesn't say. The AI
- * chat sends the count the user asked for; the forms and Create from URL have
- * no count field, so they get this many (one request — see DESIGNS_PER_BATCH).
+ * How many designs create-design builds when the caller doesn't say, and where
+ * the "Number of versions" slider starts on Create from URL and the forms. The
+ * AI chat sends the count the user asked for instead.
  */
 export const DEFAULT_DESIGN_COUNT = 5;
+
+/**
+ * The most the "Number of versions" slider goes up to. Matches Magic Studio's
+ * Variations slider (MAX_VARIATIONS). The AI chat is not held to it — it sends
+ * whatever count the user asked for.
+ */
+export const MAX_DESIGN_COUNT = 30;
+
+/**
+ * create-design builds at most this many per request. A bigger count is queued:
+ * generateCustomCreative sends the rest one request after another, so 10 → 4,
+ * 4, 2, and each request's designs show as soon as it comes back.
+ */
+export const DESIGNS_PER_REQUEST = 4;

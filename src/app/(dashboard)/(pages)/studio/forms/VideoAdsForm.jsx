@@ -23,7 +23,8 @@ import ImportedBrandImagesSection from "@/app/(components)/ImportedBrandImagesSe
 import MediaPickerModal from "@/app/(components)/MediaPickerModal";
 import BrandImagesStrip from "@/app/(components)/BrandImagesStrip";
 import { useAuth } from "@/context/AuthContext";
-import { usesTemplates } from "@/(lib)/design/creativeEngine";
+import { DEFAULT_DESIGN_COUNT, usesTemplates } from "@/(lib)/design/creativeEngine";
+import DesignCountSlider from "@/app/(components)/studio/DesignCountSlider";
 import {
   MIN_IMAGES,
   MAX_IMAGES,
@@ -121,6 +122,8 @@ const VideoAdsForm = ({
   );
   const [importingBrand, setImportingBrand] = useState(false);
   const [generating, setGenerating] = useState(false);
+  // "Number of versions" — sent as `variations`, built 4 per request.
+  const [designCount, setDesignCount] = useState(DEFAULT_DESIGN_COUNT);
 
   // ── IMAGE / VIDEO MEDIA STATE ─────────────────────────────────────────────
   const [imageSrc, setImageSrc] = useState([]);
@@ -654,10 +657,12 @@ const VideoAdsForm = ({
         category: scraiveCategory,
         type_size: formData.size || null,
         templates: selectedTemplates,
+        // create-design builds this many; redesign makes one per template.
+        ...(usesTemplates() ? {} : { variations: designCount }),
         generatedAt: new Date().toISOString(),
       };
 
-      const expectedCount = selectedTemplates.length;
+      const expectedCount = selectedTemplates.length || designCount;
       let isFirstBatch = true;
       const result = await generateCustomCreative(payload, (batch) => {
         if (!batch.ok) return; // failure handled below
@@ -1178,6 +1183,17 @@ const VideoAdsForm = ({
             Select at least {MIN_IMAGES} media items (max {MAX_IMAGES}) to
             generate.
           </p>
+        )}
+
+        {/* Number of versions — last step, create-design only. */}
+        {step >= 3 && !usesTemplates() && (
+          <DesignCountSlider
+            value={designCount}
+            onChange={setDesignCount}
+            disabled={generating}
+            className="pt-2"
+            accentClass="accent-blue-600"
+          />
         )}
 
         {/* ── Navigation ── */}

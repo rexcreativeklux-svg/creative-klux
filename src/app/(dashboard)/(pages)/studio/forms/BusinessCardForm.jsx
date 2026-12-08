@@ -7,6 +7,8 @@ import {
   Sparkles, Images, Layers,
   Palette, CreditCard, Wand2, Phone, Mail, MapPin,
 } from "lucide-react";
+import { DEFAULT_DESIGN_COUNT, usesTemplates } from "@/(lib)/design/creativeEngine";
+import DesignCountSlider from "@/app/(components)/studio/DesignCountSlider";
 import { FloatingAnimation, FloatingElements } from "@/app/(components)/FloatingAnimation";
 
 import ImageCropperModal from "@/app/(components)/ImageCropperModal";
@@ -94,6 +96,8 @@ const BusinessCardForm = ({
   const [brandUrl, setBrandUrl] = useState(activeBrand?.url || activeBrand?.source_url || "");
   const [importingBrand, setImportingBrand] = useState(false);
   const [generating, setGenerating] = useState(false);
+  // "Number of versions" — sent as `variations`, built 4 per request.
+  const [designCount, setDesignCount] = useState(DEFAULT_DESIGN_COUNT);
 
   // ── image / crop state ────────────────────────────────────────────────────
   const [imageSrc, setImageSrc] = useState([]);
@@ -302,6 +306,8 @@ const BusinessCardForm = ({
       images: validImages
         .map((f) => f?.sourceUrl || f?.previewUrl)
         .filter(Boolean),
+      // create-design builds this many; redesign makes one per template.
+      ...(usesTemplates() ? {} : { variations: designCount }),
       generatedAt: new Date().toISOString(),
     };
 
@@ -316,7 +322,7 @@ const BusinessCardForm = ({
     const data = result.data;
 
     // ── canvas-based design response
-    if (data?.type === "design" && Array.isArray(data?.variations) && data.variations.length) {
+    if (Array.isArray(data?.variations) && data.variations.length) {
       onResult({
         type: "design",
         variations: data.variations,
@@ -878,6 +884,17 @@ const BusinessCardForm = ({
               </button>
             </div>
           </div>
+        )}
+
+        {/* Number of versions — last step, create-design only. */}
+        {step >= 3 && !usesTemplates() && (
+          <DesignCountSlider
+            value={designCount}
+            onChange={setDesignCount}
+            disabled={generating}
+            className="pt-2"
+            accentClass="accent-violet-600"
+          />
         )}
 
         {/* ── Navigation ─────────────────────────────────────────────── */}

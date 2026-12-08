@@ -29,7 +29,7 @@
 /**
  * The fewest designs one create asks for. There is no ceiling: the backend
  * builds however many the user asked for, and generateCustomCreative splits
- * the count into requests (create-design 5 per request, redesign 10 templates).
+ * the count into requests (create-design 4 per request, redesign 10 templates).
  */
 export const MIN_TEMPLATES = 1;
 

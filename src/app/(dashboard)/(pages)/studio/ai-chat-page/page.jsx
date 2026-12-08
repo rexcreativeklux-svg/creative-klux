@@ -2212,7 +2212,7 @@ export default function AiCreativeChatPage() {
       const earlier = earlierDesigns();
       setCreateStage("designs");
       try {
-        // Batches stream back (create-design builds 5 per request). Each one
+        // Batches stream back (create-design builds 4 per request). Each one
         // is appended so a long set fills the pane as it arrives rather than
         // sitting on the spinner until the last design lands.
         const collected = [];
@@ -2251,7 +2251,7 @@ export default function AiCreativeChatPage() {
         }
 
         // Some batches failed but the rest landed — say so, like Magic does.
-        // Counted in designs, not requests: one failed batch is up to 5.
+        // Counted in designs, not requests: one failed batch is up to 4.
         const skipped = (result.failures || []).reduce(
           (sum, f) => sum + (f.templateCount || 1),
           0,

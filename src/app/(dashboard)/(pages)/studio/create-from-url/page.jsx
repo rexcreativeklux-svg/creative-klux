@@ -24,6 +24,7 @@ import FullOverlayLoader from "@/app/(components)/loaders/full-overlay-loader";
 import ImageCropperModal from "@/app/(components)/ImageCropperModal";
 import MediaPickerModal from "@/app/(components)/MediaPickerModal";
 import BrandImagesStrip from "@/app/(components)/BrandImagesStrip";
+import DesignCountSlider from "@/app/(components)/studio/DesignCountSlider";
 import {
   DEFAULT_DESIGN_COUNT,
   usesTemplates,
@@ -217,6 +218,8 @@ export default function CreateFromUrl() {
   const [fileFormat, setFileFormat] = useState("PNG");
   const [videoFormat, setVideoFormat] = useState("MP4");
   const [generating, setGenerating] = useState(false);
+  // "Number of versions" — sent as `variations`, built 4 per request.
+  const [designCount, setDesignCount] = useState(DEFAULT_DESIGN_COUNT);
 
   // ── Step 5 — Image state (mirrors ImageAdsForm exactly) ──────────────────
   const [imageSrc, setImageSrc] = useState([]); // raw URLs for cropper (current batch only)
@@ -695,9 +698,13 @@ export default function CreateFromUrl() {
         }
       }
 
-      const payload = { ...base, templates };
-      // create-design has no templates to count — it builds the default count.
-      const expectedCount = templates.length || DEFAULT_DESIGN_COUNT;
+      const payload = {
+        ...base,
+        templates,
+        ...(usesTemplates() ? {} : { variations: designCount }),
+      };
+      // redesign: one per template. create-design: the slider's count.
+      const expectedCount = templates.length || designCount;
       let isFirstBatch = true;
       const res = await generateCustomCreative(
         payload,
@@ -1571,6 +1578,16 @@ export default function CreateFromUrl() {
                 ? `Select at least ${MIN_IMAGES} media items (max ${MAX_IMAGES}) to generate.`
                 : `Select at least ${MIN_IMAGES} images (max ${MAX_IMAGES}) to generate.`}
             </p>
+
+            {/* create-design only — redesign makes one per template instead. */}
+            {!usesTemplates() && (
+              <DesignCountSlider
+                value={designCount}
+                onChange={setDesignCount}
+                disabled={generating}
+                accentClass="accent-blue-700"
+              />
+            )}
 
             <div className="flex items-center justify-between pt-2">
               <button

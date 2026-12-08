@@ -21,6 +21,8 @@ import {
   RefreshCw,
   AlertTriangle,
   Loader2,
+  MessagesSquare,
+  Globe,
 } from "lucide-react";
 import Link from "next/link";
 import { useAuth } from "@/context/AuthContext";
@@ -323,14 +325,16 @@ function LoadCountSelect({ value, options, onChange }) {
 const CREATE_ACTIONS = [
   {
     href: "/studio/instant",
-    label: "Instant Creation",
+    label: "Chat to Create",
+    Icon: MessagesSquare,
     description: "Describe it in one prompt and let AI build it.",
-    buttonClass:
-      "border border-gray-300 bg-surface hover:bg-gray-100 text-gray-900 font-medium",
+    // The primary way in — the fastest, and the one people should reach for.
+    buttonClass: "bg-blue-600 hover:bg-blue-700 text-white font-semibold",
   },
   {
     href: "/studio/create-from-url",
-    label: "Create from URL",
+    label: "From Website",
+    Icon: Globe,
     description: "Pull copy, colours and images straight from a web page.",
     buttonClass:
       "bg-gray-900 hover:bg-gray-800 text-gray-50 border border-gray-200 font-medium",
@@ -344,9 +348,11 @@ const CREATE_ACTIONS = [
   // },
   {
     href: "/studio/select",
-    label: "Custom Creation",
+    label: "Start from Scratch",
+    Icon: Plus,
     description: "Start from a template or a blank canvas.",
-    buttonClass: "bg-blue-600 hover:bg-blue-700 text-white font-semibold",
+    buttonClass:
+      "border border-gray-300 bg-surface hover:bg-gray-100 text-gray-900 font-medium",
   },
 ];
 
@@ -401,7 +407,7 @@ function CreateMenu() {
           role="menu"
           className="absolute right-0 top-full mt-1.5 w-60 max-w-[75vw] overflow-hidden rounded-xl border border-gray-200 bg-surface shadow-lg py-1 z-50"
         >
-          {CREATE_ACTIONS.map(({ href, label, description }) => (
+          {CREATE_ACTIONS.map(({ href, label, Icon, description }) => (
             <Link
               key={href}
               href={href}
@@ -409,8 +415,8 @@ function CreateMenu() {
               onClick={() => setOpen(false)}
               className="block px-3 py-2.5 hover:bg-gray-50 transition"
             >
-              <span className="block text-sm font-semibold text-gray-800">
-                {label}
+              <span className="flex items-center gap-2 text-sm font-semibold text-gray-800">
+                <Icon className="h-4 w-4 shrink-0 text-gray-500" /> {label}
               </span>
               <span className="block mt-0.5 text-2xs text-gray-400 leading-snug">
                 {description}
@@ -793,13 +799,13 @@ export default function CreativesPage() {
 
         {/* `sm` and up — both buttons inline, rendered from CREATE_ACTIONS. */}
         <div className="hidden shrink-0 items-center gap-3 sm:flex">
-          {CREATE_ACTIONS.map(({ href, label, buttonClass }) => (
+          {CREATE_ACTIONS.map(({ href, label, Icon, buttonClass }) => (
             <Link
               key={href}
               href={href}
               className={`flex items-center justify-center gap-2 whitespace-nowrap text-sm px-4 py-2 rounded-lg transition-all hover:scale-105 duration-200 ${buttonClass}`}
             >
-              <Plus className="w-4 h-4 shrink-0" /> {label}
+              <Icon className="w-4 h-4 shrink-0" /> {label}
             </Link>
           ))}
         </div>

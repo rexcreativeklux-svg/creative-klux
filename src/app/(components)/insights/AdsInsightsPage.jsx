@@ -31,6 +31,7 @@ import {
   Info,
   Loader2,
   Pause,
+  Pencil,
   Play,
   Plus,
   RefreshCw,
@@ -50,6 +51,8 @@ import {
 } from "@/(lib)/integration";
 import { metricLabel } from "@/(lib)/postMetrics";
 import ConfirmDialog from "@/app/(components)/ConfirmDialog";
+import EditCampaignDrawer from "@/app/(components)/content/EditCampaignDrawer";
+import { fetchCapabilities } from "@/(lib)/socialApi";
 import ContentDetailsModal from "@/app/(components)/content/ContentDetailsModal";
 import useOpenFromUrl from "./useOpenFromUrl";
 import CreateAdComposer from "@/app/(components)/composer/CreateAdComposer";
@@ -137,7 +140,7 @@ function StatusBadge({ status }) {
 
 // ── Campaigns table ──────────────────────────────────────────────────────────
 
-function CampaignsTable({ campaigns, loading, keys, onOpen, onToggle, onDelete, busyId }) {
+function CampaignsTable({ campaigns, loading, keys, onOpen, onToggle, onDelete, onEdit, canEdit, busyId }) {
   const [hidden, setHidden] = useState([]);
   const [sort, setSort] = useState({ key: "spend", dir: "desc" });
   const [query, setQuery] = useState("");
@@ -361,6 +364,15 @@ function CampaignsTable({ campaigns, loading, keys, onOpen, onToggle, onDelete, 
                   })}
                   <td className="px-4 py-3" onClick={(e) => e.stopPropagation()}>
                     <div className="flex items-center justify-end gap-1">
+                      {canEdit && (
+                        <button
+                          type="button"
+                          onClick={() => onEdit(c)}
+                          className="flex h-7 cursor-pointer items-center gap-1 rounded-md px-2 text-xs font-medium text-[#003dda] hover:bg-blue-50"
+                        >
+                          <Pencil className="h-3.5 w-3.5" /> Edit
+                        </button>
+                      )}
                       <button
                         type="button"
                         onClick={() => onToggle([c], isLive(c) ? "PAUSED" : "ACTIVE")}
@@ -436,6 +448,19 @@ export default function AdsInsightsPage({ platform }) {
   const [pendingResume, setPendingResume] = useState(null); // { list, done }
   const [pendingDelete, setPendingDelete] = useState(null); // { list, done }
   const [working, setWorking] = useState(false);
+  const [editing, setEditing] = useState(null); // the campaign in the Edit drawer
+  // What ads/edit can change on this network's campaigns (social/capabilities).
+  const [adCapability, setAdCapability] = useState(null);
+  useEffect(() => {
+    let alive = true;
+    fetchCapabilities()
+      .then((c) => alive && setAdCapability(c?.[platform] || null))
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [platform]);
+  const campaignFields = Array.isArray(adCapability?.campaign) ? adCapability.campaign : [];
   // The Create campaign flow (Metricool's).
   const [creating, setCreating] = useState(false);
 
@@ -754,6 +779,8 @@ export default function AdsInsightsPage({ platform }) {
                 }}
                 onToggle={toggle}
                 onDelete={(list, done) => setPendingDelete({ list, done })}
+                onEdit={setEditing}
+                canEdit={campaignFields.length > 0}
               />
             )}
             {MISSING[activeTab] && (
@@ -847,6 +874,27 @@ export default function AdsInsightsPage({ platform }) {
         onCreated={() => load({ fresh: true })}
         initialPlatform={platform}
         connected={(integrations || []).map((i) => i.platform).filter((p) => AD_NETWORKS.some((n) => n.id === p))}
+      />
+
+      <EditCampaignDrawer
+        campaign={editing}
+        fields={campaignFields}
+        notEditable={adCapability?.not_editable}
+        currentBudget={editing ? budgetOf(editing) : ""}
+        networkLabel={network.label}
+        onClose={() => setEditing(null)}
+        onSaved={(c, changes) => {
+          // Show what the server confirmed straight away, then read the list
+          // again fresh.
+          setCampaigns((cur) =>
+            cur.map((x) =>
+              x.id === c.id
+                ? { ...x, ...(changes.name ? { project_title: changes.name } : {}), ...(changes.status ? { status: changes.status } : {}) }
+                : x,
+            ),
+          );
+          load({ fresh: true });
+        }}
       />
 
       <ConfirmDialog

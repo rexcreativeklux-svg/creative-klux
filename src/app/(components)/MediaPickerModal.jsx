@@ -28,6 +28,7 @@ import useInfiniteScroll from "./gallery/useInfiniteScroll";
 import MediaTypeTabs from "./gallery/MediaTypeTabs";
 import MediaCard from "./gallery/MediaCard";
 import MasonryGrid from "./gallery/MasonryGrid";
+import { useBrandWebsiteImages } from "@/(lib)/brandWebsiteImages";
 import GallerySkeleton from "./gallery/GallerySkeleton";
 import {
   MEDIA_TYPES,
@@ -59,8 +60,6 @@ const MAIN_TABS = [
 const MAX_SELECT = 5;
 
 const ALL_MEDIA_TYPES = MEDIA_TYPES.map((t) => t.id);
-const BRAND_IMAGE_TYPES = ["image"];
-
 /** The Magic Studio config behind the Generate Stock Images tab. */
 const STOCK_IMAGE_TOOL = "image-design";
 
@@ -246,29 +245,20 @@ export default function MediaPickerModal({
     loading: galleryLoadingMore,
   });
 
-  // Images for the Brand Images tab. A brand has no image list of its own and
-  // GET /gallery ignores `brand_id`, so the rows are filtered on the `brand_id`
-  // each one carries. A page with no matches leaves the sentinel in view, which
-  // loads the next page.
+  // Images for the Brand Images tab: the pictures on the brand's own website
+  // (backend, 2026-12-08), read through POST brands/import with the brand's
+  // `url`. Not the Library — that holds the user's creatives.
   const brand = activeBrand || activeBrandCtx;
-  const {
-    items: brandGalleryItems,
-    loading: brandLoading,
-    loadingMore: brandLoadingMore,
-    hasMore: brandHasMore,
-    loadMore: loadMoreBrand,
-  } = useGalleryMedia({
-    allowedTypes: BRAND_IMAGE_TYPES,
+  const site = useBrandWebsiteImages(brand, {
     enabled: isOpen && activeTabSafe === "brand",
   });
-  const brandItems = brandGalleryItems.filter(
-    (item) => Number(item.brandId) === Number(brand?.id),
-  );
-  const brandSentinelRef = useInfiniteScroll({
-    onLoadMore: loadMoreBrand,
-    hasMore: brandHasMore,
-    loading: brandLoadingMore,
-  });
+  const brandLoading = site.loading;
+  const brandItems = site.images.map((img, i) => ({
+    id: `site-${i}-${img.url}`,
+    src: img.url,
+    type: "image",
+    alt: img.alt || `${brand?.name || "Brand"} image ${i + 1}`,
+  }));
 
   // Shared library-card actions — used by both the image masonry and the
   // grid (video/audio/doc) layouts so their behavior can't drift.
@@ -846,19 +836,25 @@ export default function MediaPickerModal({
                   <div className="flex justify-center items-center h-48">
                     <Loader2 className="w-8 h-8 animate-spin text-blue-500" />
                   </div>
-                ) : brandItems.length === 0 && !brandHasMore ? (
-                  <div className="flex flex-col items-center justify-center h-full text-gray-400 gap-3">
+                ) : brandItems.length === 0 ? (
+                  <div className="flex flex-col items-center justify-center h-full text-gray-400 gap-3 text-center">
                     <Images className="w-12 h-12 text-gray-200" />
                     <p className="text-sm">
-                      No images for {brand?.name || "this brand"} yet.
+                      {site.error
+                        ? site.error
+                        : site.hasUrl
+                          ? `No images found on ${brand?.name || "this brand"}'s website.`
+                          : `Add a website to ${brand?.name || "this brand"} to see its images here.`}
                     </p>
                   </div>
                 ) : (
                   <>
+                    <p className="mb-3 text-xs text-gray-400">
+                      From {brand?.url?.replace(/^https?:\/\//, "").replace(/\/$/, "")}
+                    </p>
                     <MasonryGrid
                       items={brandItems}
                       getKey={(item) => item.id}
-                      loadingMore={brandLoadingMore}
                       renderItem={(item, i) => (
                         <MediaCard
                           item={item}
@@ -866,13 +862,9 @@ export default function MediaPickerModal({
                           selectable
                           selected={selectedImages.includes(item.src)}
                           onToggleSelect={(it) => toggleImage(it.src)}
-                          onDownload={handleLibraryDownload}
                         />
                       )}
                     />
-                    {brandHasMore && (
-                      <div ref={brandSentinelRef} className="h-px w-full" />
-                    )}
                   </>
                 )}
               </div>

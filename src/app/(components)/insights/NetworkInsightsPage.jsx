@@ -33,6 +33,7 @@ import {
   Info,
   Loader2,
   Lock,
+  Pencil,
   Plus,
   RefreshCw,
   Search,
@@ -59,12 +60,13 @@ import {
   POST_STATS_PLATFORMS,
   carryStats,
   deletePostFromPlatform,
-  fetchLivePostsFromConnectedAccounts,
   getPostStats,
   loadStatsForRows,
   platformSupportsDelete,
 } from "@/(lib)/integration";
 import { formatMetric, metricKeysOf, metricLabel, numeric, postMetrics } from "@/(lib)/postMetrics";
+import { capabilityOf, fetchCapabilities, fetchPostsFull, postsFullRow } from "@/(lib)/socialApi";
+import EditPostDrawer from "@/app/(components)/content/EditPostDrawer";
 import ConfirmDialog from "@/app/(components)/ConfirmDialog";
 import CreatePostComposer from "@/app/(components)/composer/CreatePostComposer";
 import PostInsightsPanel from "@/app/(components)/content/PostInsightsPanel";
@@ -133,7 +135,7 @@ const postDate = (p) =>
  */
 const NO_API_DELETE = ["instagram", "tiktok"];
 
-function PostsTable({ title = "Posts", posts, statsLoading, onOpen, onDelete, platform }) {
+function PostsTable({ title = "Posts", posts, statsLoading, onOpen, onDelete, onEdit, capability, platform }) {
   const keys = useMemo(() => metricKeysOf(posts), [posts]);
   const [hidden, setHidden] = useState([]);
   const [sort, setSort] = useState({ key: "date", dir: "desc" });
@@ -141,7 +143,16 @@ function PostsTable({ title = "Posts", posts, statsLoading, onOpen, onDelete, pl
   const [selected, setSelected] = useState([]);
   const [colsOpen, setColsOpen] = useState(false);
   const [bulkOpen, setBulkOpen] = useState(false);
-  const canDelete = platformSupportsDelete(platform) && !NO_API_DELETE.includes(platform);
+  // social/capabilities says whether the network deletes; before it answers,
+  // the old rule stands.
+  const canDelete =
+    typeof capability?.delete === "boolean"
+      ? capability.delete && platformSupportsDelete(platform)
+      : platformSupportsDelete(platform) && !NO_API_DELETE.includes(platform);
+  // Edit / "can't edit" goes in the Actions column whenever the backend has
+  // either edit fields for these posts or a sentence for why it can't.
+  const editColumn = posts.some((p) => p.editable?.length) || !!capability?.not_editable;
+  const actions = canDelete || editColumn;
 
   const columns = [
     ...keys.map((k) => ({ key: k, label: metricLabel(k), get: (p) => numeric(postMetrics(p)?.[k]), show: (p) => formatMetric(k, postMetrics(p)?.[k]) })),
@@ -296,7 +307,7 @@ function PostsTable({ title = "Posts", posts, statsLoading, onOpen, onDelete, pl
                     </button>
                   </th>
                 ))}
-                {canDelete && <th className="px-4 py-2.5 text-right">Actions</th>}
+                {actions && <th className="px-4 py-2.5 text-right">Actions</th>}
               </tr>
             </thead>
             <tbody>
@@ -342,9 +353,27 @@ function PostsTable({ title = "Posts", posts, statsLoading, onOpen, onDelete, pl
                         </td>
                       );
                     })}
-                    {canDelete && (
+                    {actions && (
                       <td className="px-4 py-3" onClick={(e) => e.stopPropagation()}>
-                        <div className="flex items-center justify-end">
+                        <div className="flex items-center justify-end gap-1">
+                          {p.editable?.length ? (
+                            <button
+                              type="button"
+                              onClick={() => onEdit(p)}
+                              className="flex h-7 cursor-pointer items-center gap-1 rounded-md px-2 text-xs font-medium text-[#003dda] hover:bg-blue-50"
+                            >
+                              <Pencil className="h-3.5 w-3.5" /> Edit
+                            </button>
+                          ) : capability?.not_editable ? (
+                            <span
+                              title={capability.not_editable}
+                              aria-label={capability.not_editable}
+                              className="flex h-7 cursor-help items-center gap-1 rounded-md px-2 text-xs font-medium text-gray-400"
+                            >
+                              <Lock className="h-3.5 w-3.5" /> Edit
+                            </span>
+                          ) : null}
+                          {canDelete && (
                           <button
                             type="button"
                             onClick={() => onDelete([p])}
@@ -354,6 +383,7 @@ function PostsTable({ title = "Posts", posts, statsLoading, onOpen, onDelete, pl
                           >
                             <Trash2 className="h-3.5 w-3.5" /> Delete
                           </button>
+                          )}
                         </div>
                       </td>
                     )}
@@ -401,8 +431,23 @@ export default function NetworkInsightsPage({ platform }) {
   const [composer, setComposer] = useState(null); // null | { media?, aiTopic? }
   const [pendingDelete, setPendingDelete] = useState(null); // { posts, done }
   const [deleting, setDeleting] = useState(false);
+  const [editing, setEditing] = useState(null); // the post in the Edit drawer
+  // This network's entry in social/capabilities — from the posts answer, else
+  // the app-wide copy. Drives the Edit button and the "can't edit" sentence.
+  const [capability, setCapability] = useState(null);
+  const [allCapabilities, setAllCapabilities] = useState(null);
+  useEffect(() => {
+    let alive = true;
+    fetchCapabilities()
+      .then((c) => alive && setAllCapabilities(c))
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
+  const networkCapability = capability || capabilityOf(allCapabilities, platform);
 
-  const key = `${activeBrandId ?? ""}|${platform}`;
+  const key =`${activeBrandId ?? ""}|${platform}`;
   const latest = useRef(key);
   useEffect(() => {
     latest.current = key;
@@ -421,15 +466,30 @@ export default function NetworkInsightsPage({ platform }) {
           setPosts([]);
           return;
         }
-        const rows = await fetchLivePostsFromConnectedAccounts(mine, { fresh });
+        // GET social/posts-full — every post with its numbers, what can be
+        // edited and the current values. A network the backend can't read
+        // answers {unavailable, reason}; a failure throws the server's words.
+        let social = [];
+        let error = null;
+        try {
+          const res = await fetchPostsFull(platform, { brandId: activeBrandId, fresh });
+          if (res?.unavailable) error = res.reason || null;
+          social = (res?.posts || []).map((p) => postsFullRow(platform, p));
+          setCapability(res?.capabilities || null);
+        } catch (err) {
+          error = err.message;
+        }
         if (latest.current !== k) return;
-        const social = rows.filter((p) => p.type === "social" && p.platform === platform);
         setPosts((prev) => carryStats(prev, social));
-        setListError(rows.errorsByPlatform?.[platform] || null);
+        setListError(error);
         setSyncedAt(Date.now());
         setLoadedKey(k);
 
-        const targets = social.filter((p) => p.post_id && p.status === "published" && POST_STATS_PLATFORMS.includes(p.platform));
+        // posts-full sent no numbers for some posts (Facebook, Dec 8 2026) —
+        // those still get the per-post metrics route, so nothing is lost.
+        const targets = social.filter(
+          (p) => !p.listMetrics && p.post_id && p.status === "published" && POST_STATS_PLATFORMS.includes(p.platform),
+        );
         if (!targets.length) return;
         setStatsLoading(true);
         const { stats, errors } = await loadStatsForRows(targets, (p) =>
@@ -692,6 +752,8 @@ export default function NetworkInsightsPage({ platform }) {
                 statsLoading={statsLoading}
                 onOpen={openPostPanel}
                 onDelete={(list, done) => setPendingDelete({ posts: list, done })}
+                onEdit={setEditing}
+                capability={networkCapability}
               />
             )}
 
@@ -743,6 +805,14 @@ export default function NetworkInsightsPage({ platform }) {
         allPosts={posts}
         statsLoading={statsLoading && !openPost?.stats?.last_updated}
         accountName={accountName}
+      />
+
+      <EditPostDrawer
+        post={editing}
+        capability={networkCapability}
+        networkLabel={network.label}
+        onClose={() => setEditing(null)}
+        onSaved={() => load({ fresh: true })}
       />
 
       <CreatePostComposer

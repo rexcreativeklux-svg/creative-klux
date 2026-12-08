@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback, useEffect } from "react";
+import { useState, useCallback, useEffect, useRef } from "react";
 import { Info, AlertCircle, Check, Loader2, Plug } from "lucide-react";
 import { toast as sonnerToast } from "sonner";
 import Toast from "@/app/(components)/Toast";
@@ -14,6 +14,12 @@ import {
 import IntegrationsSkeleton from "@/app/(components)/integrations/IntegrationsSkeleton";
 import PlatformPageModal from "@/app/(components)/integrations/PlatformPageModal";
 import { useIntegrationCatalogue } from "@/app/(components)/integrations/useIntegrationCatalogue";
+import ProfileDetails from "@/app/(components)/integrations/ProfileDetails";
+import { fetchProfiles } from "@/(lib)/socialApi";
+import { useAuth } from "@/context/AuthContext";
+
+// social/profiles names X "x"; the app calls it "twitter".
+const PROFILE_TO_APP = { x: "twitter" };
 
 // Look for a catalogue provider the frontend has no icon/description for yet.
 const GENERIC_APP = {
@@ -41,6 +47,7 @@ const PlatformCard = ({
   onDisconnect,
   connectingId,
   disconnectingId,
+  profile,
 }) => {
   const { Icon } = platform;
   const isConnected = !!row?.connected;
@@ -110,6 +117,9 @@ const PlatformCard = ({
           )}
         </div>
       </div>
+      {isConnected && profile && (
+        <ProfileDetails profile={profile} onReconnect={() => onConnect(platform.id)} reconnecting={connecting} />
+      )}
     </div>
   );
 };
@@ -149,6 +159,44 @@ const IntegrationsPage = () => {
     openChooser,
     chooser,
   } = useIntegrationCatalogue({ notify: showToast });
+
+  // Each connected social account's profile (GET social/profiles). Read again
+  // whenever the catalogue changes — after a connect or reconnect — fresh, so a
+  // reconnect's new permissions show straight away.
+  const { activeBrandId } = useAuth();
+  const [profiles, setProfiles] = useState(() => new Map());
+  const [profilesError, setProfilesError] = useState(null);
+  const connectedKey = entries
+    .filter((e) => e.connected)
+    .map((e) => e.id)
+    .join(",");
+  const firstProfilesLoad = useRef(true);
+  // A reconnect leaves the same networks connected — count finished connects
+  // so the profiles are read again after each one.
+  const [connectsDone, setConnectsDone] = useState(0);
+  const wasConnecting = useRef(null);
+  useEffect(() => {
+    if (wasConnecting.current && !connectingId) Promise.resolve().then(() => setConnectsDone((n) => n + 1));
+    wasConnecting.current = connectingId;
+  }, [connectingId]);
+  useEffect(() => {
+    if (loading) return;
+    let cancelled = false;
+    const fresh = !firstProfilesLoad.current;
+    firstProfilesLoad.current = false;
+    fetchProfiles({ brandId: activeBrandId, fresh })
+      .then((list) => {
+        if (cancelled) return;
+        const map = new Map();
+        for (const p of Array.isArray(list) ? list : []) map.set(PROFILE_TO_APP[p.platform] || p.platform, p);
+        setProfiles(map);
+        setProfilesError(null);
+      })
+      .catch((err) => !cancelled && setProfilesError(err.message));
+    return () => {
+      cancelled = true;
+    };
+  }, [loading, connectedKey, activeBrandId, connectsDone]);
 
   // The catalogue couldn't be read — say why, in the server's words. The rows
   // still render (as not connected) so the page isn't blank. A fixed id keeps a
@@ -242,6 +290,11 @@ const IntegrationsPage = () => {
             {sections.map((section) => (
               <div key={section.title} className="mb-8">
                 <SectionHeader title={section.title} />
+                {section.title === "Social Media" && profilesError && (
+                  <p className="mb-3 flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" /> {profilesError}
+                  </p>
+                )}
                 <div className="flex flex-col gap-3">
                   {section.rows.map((platform) => (
                     <PlatformCard
@@ -253,6 +306,7 @@ const IntegrationsPage = () => {
                       onDisconnect={disconnect}
                       connectingId={connectingId}
                       disconnectingId={disconnectingId}
+                      profile={profiles.get(platform.id)}
                     />
                   ))}
                 </div>

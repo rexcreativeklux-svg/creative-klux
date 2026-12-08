@@ -134,6 +134,20 @@ export default function RootLayout({ children }) {
           strategy="afterInteractive"
         />
         {/* END Pixel Code */}
+
+        {/* Google Tag Manager, as Google's snippet gives it (loads after hydration) */}
+        <Script
+          id="google-tag-manager"
+          src="https://www.googletagmanager.com/gtm.js?id=GTM-5BJ6P5LG"
+          strategy="afterInteractive"
+        />
+        <Script id="google-tag-manager-init" strategy="afterInteractive">
+          {`
+            window.dataLayer = window.dataLayer || [];
+            function gtag(){dataLayer.push(arguments);}
+            gtag('js', new Date());
+          `}
+        </Script>
       </body>
     </html>
   );

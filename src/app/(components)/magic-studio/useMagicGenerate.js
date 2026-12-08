@@ -318,9 +318,13 @@ export default function useMagicGenerate({
         await deliverWatch(outcome.value);
       } catch (e) {
         console.error(`❌ [magic-studio:${config.id}] generate failed:`, e);
+        // Everything the backend said: a refusal can carry a headline in
+        // `message` ("Generation failed") and the reason in `error`.
+        const body = e?.response?.data;
         const msg =
-          e?.response?.data?.message ||
-          e?.response?.data?.error ||
+          [body?.message, typeof body?.error === "string" ? body.error : null]
+            .filter(Boolean)
+            .join(": ") ||
           e?.message ||
           "Generation failed. Please try again.";
         setError(msg);

@@ -444,15 +444,17 @@ export async function generateMagicStudio(payload) {
       message: err?.message,
     });
 
-    const serverMsg = data?.message || data?.error || err?.message || "";
-    if (status === 402 || /limit|credits?/i.test(serverMsg)) {
-      toast.error(
-        "Monthly AI credits limit reached. Please upgrade your plan to continue.",
-        { duration: 6000 },
-      );
-    } else {
-      toast.error(serverMsg || "AI generation failed. Please try again.");
-    }
+    // Exactly what the backend said — its headline (`message`) and its reason
+    // (`error`) — rather than a sentence of ours guessed from a keyword.
+    const serverMsg =
+      [data?.message, typeof data?.error === "string" ? data.error : null]
+        .filter(Boolean)
+        .join(": ") ||
+      err?.message ||
+      "";
+    toast.error(serverMsg || "AI generation failed. Please try again.", {
+      duration: 6000,
+    });
     throw err;
   }
 }

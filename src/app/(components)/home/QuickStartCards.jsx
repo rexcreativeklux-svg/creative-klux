@@ -6,7 +6,7 @@
 // the studio, for someone who would rather paste a link or fill in a form than
 // describe what they want:
 //
-//   Create from URL  → /studio/create-from-url   paste a site, it scrapes the
+//   From Website     → /studio/create-from-url   paste a site, it scrapes the
 //                      brand and generates matching creatives
 //   Create from Active Brand  → /studio/select            pick a pipeline, then work
 //                      through that creative's guided form
@@ -42,7 +42,7 @@ export const QUICK_START_ACTIONS = [
     href: "/studio/create-from-url",
     // Globe matches the icon the create-from-url page leads with.
     icon: Globe,
-    title: "Create from URL",
+    title: "From Website",
     description:
       "Paste a website link — we read the brand and build creatives that match it.",
     accent: "bg-blue-500/10 text-blue-600",

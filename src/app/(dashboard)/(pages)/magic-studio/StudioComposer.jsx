@@ -48,6 +48,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertCircle,
+  Info,
   ArrowUp,
   AudioLines,
   Clock,
@@ -762,6 +763,14 @@ export default function StudioComposer({
   })();
   const ready = !generating && !blocker;
 
+  // A tool's own advice for the run as set up (config.tip) — e.g. Text to
+  // Video's ads note. Only when nothing is missing, so it never competes with
+  // the blocker line above the toolbar.
+  const tip =
+    !blocker && !generating && typeof config?.tip === "function"
+      ? config.tip(values, { referenceImage: takesReference ? image?.url || "" : "" })
+      : null;
+
   /**
    * Whether anything at all has been entered yet.
    *
@@ -1136,6 +1145,12 @@ export default function StudioComposer({
               {blocker.fixLabel}
             </button>
           )}
+        </div>
+      )}
+      {tip && (
+        <div className="flex items-center gap-1.5 px-4 pt-1 text-[11px] text-gray-500">
+          <Info className="h-3.5 w-3.5 shrink-0" />
+          <span className="min-w-0">{tip}</span>
         </div>
       )}
 

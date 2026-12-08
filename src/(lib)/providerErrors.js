@@ -9,48 +9,21 @@
  * '5' or '10'"). Replacing that with "please try again" doesn't just lose detail,
  * it gives the wrong instruction — the same request fails the same way forever.
  *
- * ⚠️ MAGIC STUDIO STILL CARRIES ITS OWN COPY of this logic, in
- * magicStudioConfigs.jsx (readableProviderError). This module was extracted for
- * Product Studio's video poller, which needs exactly the same handling; pointing
- * Magic Studio at it is a one-import change that has not been made yet, so if
- * you fix a case here, fix it there too until it is.
+ * Used by Product Studio's video poller and by Magic Studio.
  */
 
 /**
- * Provider failures that are about OUR account rather than the user's request.
- *
- * ⚠️ THESE MUST NEVER REACH THE USER VERBATIM. When the provider's balance runs
- * out it answers with an instruction addressed to the account holder —
- *
- *   {"detail":"User is locked. Reason: Exhausted balance. Top up your balance
- *   at fal.ai/dashboard/billing."}
- *
- * — which, shown in a modal, names our vendor, exposes our billing state, and
- * tells a paying customer to go top up somebody else's account. It is also the
- * one failure they can do nothing about, so detail buys them nothing.
- *
- * Matched against the WHOLE raw string rather than a parsed field: the wording
- * and the shape both move between providers, and this only has to RECOGNISE the
- * class of failure, not parse it.
- */
-const PROVIDER_ACCOUNT_ERROR =
-  /exhausted balance|top up|user is locked|insufficient (?:funds|balance|credits?)|quota exceeded|out of credits?|billing/i;
-
-/** What we say instead — deliberately silent about whose problem it is. */
-const PROVIDER_ACCOUNT_MESSAGE =
-  "This tool is temporarily unavailable. Please try again shortly.";
-
-/**
- * Turn a provider's error dump into one readable line.
+ * Turn a provider's error dump into one readable line — the backend's own
+ * words, only unwrapped from the JSON they arrive in.
  *
  *   fal.ai queue result error (fal-ai/kling-video): {"detail":[{"type":
  *   "literal_error","loc":["body","duration"],"msg":"Input should be '5' or
  *   '10'","input":"3", …}]}
  *     → duration: Input should be '5' or '10'
  *
- *   fal.ai queue submit error: {"detail":"User is locked. Reason: Exhausted
- *   balance. Top up your balance at …"}
- *     → This tool is temporarily unavailable. Please try again shortly.
+ * Billing / credit failures ("You have no credits remaining…") are shown as the
+ * backend sent them too (decided 2026-12-08: show what the backend says; a
+ * customer-safe sentence for these is for the backend to send).
  *
  * Best-effort by design: anything it doesn't recognise comes back untouched, so
  * a change in the provider's error shape costs detail, never the message. Log
@@ -62,10 +35,6 @@ const PROVIDER_ACCOUNT_MESSAGE =
 export function readableProviderError(raw) {
   if (typeof raw !== "string" || !raw.trim()) return "";
   const text = raw.trim();
-
-  // Tested before anything is parsed. An account lock is not a shape worth
-  // depending on recognising, and the answer is the same whatever shape it took.
-  if (PROVIDER_ACCOUNT_ERROR.test(text)) return PROVIDER_ACCOUNT_MESSAGE;
 
   const start = text.indexOf("{");
   if (start === -1) return text;

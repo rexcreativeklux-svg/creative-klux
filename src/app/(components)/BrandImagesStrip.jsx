@@ -1,6 +1,6 @@
 // components/BrandImagesStrip.jsx
 //
-// Reusable strip showing the first N images from the user's brand library (or
+// Reusable strip showing the first N images from the active brand's website (or
 // a list passed in, e.g. the images of an imported site), with a 5-image cap.
 //
 // Interaction model — SELECTING IS USING:
@@ -21,9 +21,10 @@
 // maxSelect              number    hard cap on selected images (default 5)
 // className              string    extra wrapper classes
 
-import React, { useEffect } from "react";
+import React from "react";
 import { Loader2, ImageIcon, Crop, Check } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
+import { useBrandWebsiteImages } from "@/(lib)/brandWebsiteImages";
 
 const CAP = 5;
 
@@ -38,12 +39,12 @@ export default function BrandImagesStrip({
   images: imagesProp,        // optional: if provided, use this list instead of myImages
   label,                     // optional: header label override (default "Your brand images")
 }) {
-  const { fetchMyImages, myImages = [], myImagesLoading, token } = useAuth();
+  const { activeBrand, token } = useAuth();
 
-  // Only fetch user's library when we're falling back to it.
-  useEffect(() => {
-    if (token && imagesProp === undefined) fetchMyImages();
-  }, [token, fetchMyImages, imagesProp]);
+  // With no list passed in, the brand's images are the ones on its website
+  // (backend, 2026-12-08) — not the user's Library, which holds their creatives.
+  const usesSite = imagesProp === undefined;
+  const site = useBrandWebsiteImages(activeBrand, { enabled: Boolean(token) && usesSite });
 
   // Normalize an incoming entry — accepts either a URL string or an object { src/url/image_url, alt, id }.
   const normalize = (entry, i) => {
@@ -61,7 +62,7 @@ export default function BrandImagesStrip({
     };
   };
 
-  const source = imagesProp !== undefined ? imagesProp : myImages;
+  const source = usesSite ? site.images : imagesProp;
   const seenSrc = new Set();
   const images = (Array.isArray(source) ? source : [])
     .map(normalize)
@@ -99,17 +100,30 @@ export default function BrandImagesStrip({
   // ─────────────────────────────────────────────────────────────────────
   if (!token) return null;
 
-  // Only show the "loading user library" state when we're actually using the user library.
-  if (imagesProp === undefined && myImagesLoading) {
+  if (usesSite && site.loading) {
     return (
       <div className={`flex items-center gap-2 py-3 text-xs text-gray-400 ${className}`}>
         <Loader2 className="w-3.5 h-3.5 animate-spin" />
-        Loading your images…
+        Loading images from your website…
       </div>
     );
   }
 
-  if (images.length === 0) return null;
+  // Say why the strip is empty when it's the brand's site we read — the
+  // backend's own message if it refused, otherwise what we found.
+  if (images.length === 0) {
+    if (!usesSite) return null;
+    return (
+      <div className={`flex items-center gap-1.5 py-2 text-xs text-gray-400 ${className}`}>
+        <ImageIcon className="w-3.5 h-3.5 shrink-0" />
+        {site.error
+          ? site.error
+          : site.hasUrl
+            ? "No images found on your brand's website."
+            : "Add your website to this brand to see its images here."}
+      </div>
+    );
+  }
 
   return (
     <div className={`flex flex-col gap-2 ${className}`}>
@@ -133,9 +147,7 @@ export default function BrandImagesStrip({
         </span>
 
         {(() => {
-          const total = imagesProp !== undefined
-            ? (Array.isArray(imagesProp) ? imagesProp.length : 0)
-            : myImages.length;
+          const total = Array.isArray(source) ? source.length : 0;
           if (total > maxImages) {
             return (
               <span className="text-[10px] text-gray-400">

@@ -1419,6 +1419,17 @@ export default function CreateFromUrl() {
               </div>
             </div>
 
+            {/* create-design only — redesign makes one per template instead. */}
+            {!usesTemplates() && (
+              <DesignCountSlider
+                value={designCount}
+                onChange={setDesignCount}
+                disabled={generating}
+                accentClass="accent-blue-700"
+                className="w-full max-w-xs"
+              />
+            )}
+
             <div className="flex items-center justify-between pt-2">
               <button
                 onClick={() => setStep(3)}
@@ -1578,16 +1589,6 @@ export default function CreateFromUrl() {
                 ? `Select at least ${MIN_IMAGES} media items (max ${MAX_IMAGES}) to generate.`
                 : `Select at least ${MIN_IMAGES} images (max ${MAX_IMAGES}) to generate.`}
             </p>
-
-            {/* create-design only — redesign makes one per template instead. */}
-            {!usesTemplates() && (
-              <DesignCountSlider
-                value={designCount}
-                onChange={setDesignCount}
-                disabled={generating}
-                accentClass="accent-blue-700"
-              />
-            )}
 
             <div className="flex items-center justify-between pt-2">
               <button

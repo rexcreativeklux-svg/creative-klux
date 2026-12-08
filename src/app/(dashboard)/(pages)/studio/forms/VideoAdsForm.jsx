@@ -1185,13 +1185,13 @@ const VideoAdsForm = ({
           </p>
         )}
 
-        {/* Number of versions — last step, create-design only. */}
-        {step >= 3 && !usesTemplates() && (
+        {/* Number of versions — on the size/settings step, create-design only. */}
+        {step === 2 && !usesTemplates() && (
           <DesignCountSlider
             value={designCount}
             onChange={setDesignCount}
             disabled={generating}
-            className="pt-2"
+            className="w-full max-w-xs pt-2"
             accentClass="accent-blue-600"
           />
         )}

@@ -376,7 +376,7 @@ const Sidebar = ({
     { label: "Gallery", href: "/gallery", icon: Image },
     { label: "Resell", href: "/resell", icon: ShoppingCart },
     { label: "Tutorial Videos", href: "/help/tutorial-videos", icon: Video },
-    { label: "Help", href: "/help", icon: HelpCircle },
+    { label: "Community & Support", href: "/community-and-support", icon: HelpCircle },
   ];
   // /help/tutorial-videos also sits under /help: light only the closest match.
   const activeBottomHref = bottomMenuLinks

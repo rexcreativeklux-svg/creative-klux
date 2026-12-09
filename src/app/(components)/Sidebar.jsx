@@ -4,7 +4,6 @@ import { useState, useEffect, useRef } from "react";
 import { useAuth } from "@/context/AuthContext";
 
 import {
-  Bell,
   HelpCircle,
   Power,
   Megaphone,
@@ -13,7 +12,6 @@ import {
   Link as ChainLink,
   ShoppingCart,
   Video,
-  CreditCard,
   ChevronRight,
   User,
   LayoutDashboard,
@@ -375,12 +373,9 @@ const Sidebar = ({
 
   const bottomMenuLinks = [
     { label: "Profile Settings", href: "/profile", icon: User },
-    { label: "Notifications", href: "/notifications", icon: Bell },
     { label: "Gallery", href: "/gallery", icon: Image },
-    { label: "Connections", href: "/integrations", icon: ChainLink },
     { label: "Resell", href: "/resell", icon: ShoppingCart },
     { label: "Tutorial Videos", href: "/help/tutorial-videos", icon: Video },
-    { label: "Plans And Billing", href: "/billing", icon: CreditCard },
     { label: "Help", href: "/help", icon: HelpCircle },
   ];
   // /help/tutorial-videos also sits under /help: light only the closest match.

@@ -50,6 +50,9 @@ const SECONDARY_SIDEBAR_ROUTES = [
     "/ads-content",
     "/magic-studio",
     /^\/copilot\/(?!(?:all|templates)(?:\/|$))[^/]+/,
+    // Settings tabs — see (settings)/(account)/layout.jsx. Exact paths, so a
+    // future /profile-something does not pick up the panel by accident.
+    /^\/(?:profile|notifications|billing)(?:\/|$)/,
 ];
 
 /** Does `pathname` fall under a route entry (prefix string or RegExp)? */

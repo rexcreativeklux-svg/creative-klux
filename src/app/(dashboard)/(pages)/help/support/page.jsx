@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import {
   Search,
   MessageCircle,
@@ -24,8 +25,12 @@ import {
   Shield,
 } from "lucide-react";
 
-export default function Support({ activePanel, setActivePanel }) {
-  const [searchQuery, setSearchQuery] = useState("");
+function SupportContent() {
+  // /community-and-support's search box lands here as ?q=… and fills the box.
+  const searchParams = useSearchParams();
+  const [searchQuery, setSearchQuery] = useState(
+    () => searchParams.get("q") || "",
+  );
   const [selectedCategory, setSelectedCategory] = useState("All");
   const [expandedFaq, setExpandedFaq] = useState(null);
   const [ticketForm, setTicketForm] = useState({
@@ -542,5 +547,14 @@ export default function Support({ activePanel, setActivePanel }) {
         </div>
       </div>
     </div>
+  );
+}
+
+export default function Support() {
+  // useSearchParams has to sit under a Suspense boundary.
+  return (
+    <Suspense fallback={null}>
+      <SupportContent />
+    </Suspense>
   );
 }

@@ -1,307 +1,167 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { Play, Search, Clock, Eye, Video } from "lucide-react";
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { Search, Video, X } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
-import Toast from "@/app/(components)/Toast";
 import Skeleton from "@/app/(components)/skeletons/Skeleton";
 import { SkeletonCardGrid } from "@/app/(components)/skeletons/PageSkeleton";
+import { timeAgo } from "./_lib/tutorials";
+import { FreeBadge, PlayDot, YoutubeThumb } from "./_components/TutorialParts";
 
 export default function TutorialVideos() {
-    const [searchQuery, setSearchQuery] = useState("");
-    const [selectedVideo, setSelectedVideo] = useState(null);
-    const [toast, setToast] = useState({ isOpen: false, message: "" });
-    
-    const { 
-        tutorialVideos, 
-        tutorialVideosLoading, 
-        tutorialVideosError,
-        fetchTutorialVideos 
-    } = useAuth();
+  const [search, setSearch] = useState("");
+  const { tutorialVideos, tutorialVideosLoading, tutorialVideosError, fetchTutorialVideos } =
+    useAuth();
 
-    useEffect(() => {
-        // Fetch videos on mount if not already loaded
-        if (tutorialVideos.length === 0 && !tutorialVideosLoading) {
-            fetchTutorialVideos();
-        }
-    }, []);
+  // The dashboard loads the tutorials on sign-in; fetch here only when they
+  // aren't in yet. Until that first answer, show the skeleton rather than
+  // flashing "No tutorials found".
+  const [fetched, setFetched] = useState(false);
+  useEffect(() => {
+    if (tutorialVideos.length > 0) return;
+    fetchTutorialVideos().finally(() => setFetched(true));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const ready = fetched || tutorialVideos.length > 0 || !!tutorialVideosError;
 
-    // Show error toast when error occurs
-    useEffect(() => {
-        if (tutorialVideosError) {
-            setToast({ 
-                isOpen: true, 
-                message: tutorialVideosError,
-                type: "error"
-            });
-        }
-    }, [tutorialVideosError]);
+  const q = search.trim().toLowerCase();
+  const filtered = q
+    ? tutorialVideos.filter(
+        (v) =>
+          v.title?.toLowerCase().includes(q) || v.description?.toLowerCase().includes(q),
+      )
+    : tutorialVideos;
 
-    const handleRetry = async () => {
-        try {
-            await fetchTutorialVideos();
-            setToast({ 
-                isOpen: true, 
-                message: "Tutorials loaded successfully!",
-                type: "success"
-            });
-        } catch (err) {
-            setToast({ 
-                isOpen: true, 
-                message: "Failed to load tutorials. Please try again.",
-                type: "error"
-            });
-        }
-    };
+  const count = search
+    ? `${filtered.length} result${filtered.length === 1 ? "" : "s"} for "${search}"`
+    : `${tutorialVideos.length} tutorial${tutorialVideos.length === 1 ? "" : "s"} available`;
 
-    const filteredTutorials = tutorialVideos.filter((tutorial) => {
-        const matchesSearch = tutorial.title?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-            tutorial.description?.toLowerCase().includes(searchQuery.toLowerCase());
-        return matchesSearch;
-    });
+  const loading = tutorialVideosLoading || !ready;
 
-    const getDifficultyColor = (difficulty) => {
-        switch (difficulty) {
-            case "Beginner": return "bg-green-100 text-green-700";
-            case "Intermediate": return "bg-blue-100 text-blue-700";
-            case "Advanced": return "bg-purple-100 text-purple-700";
-            default: return "bg-gray-100 text-gray-700";
-        }
-    };
+  return (
+    <div className="min-h-full px-gutter py-4">
+      {/* Header + search */}
+      <div className="mb-8 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+        <div>
+          <h1 className="text-3xl font-bold text-gray-900">Tutorial Videos</h1>
+          <p className="mt-1 text-sm text-gray-500">
+            Explore detailed guides and step-by-step lessons to get the most out of Creative
+            Klux
+          </p>
+        </div>
+        <div className="relative w-full md:w-72 shrink-0">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search..."
+            className="w-full rounded-lg border border-gray-200 bg-surface py-2.5 pl-9 pr-9 text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+          />
+          {search && (
+            <button
+              type="button"
+              onClick={() => setSearch("")}
+              title="Clear search"
+              className="absolute right-3 top-1/2 -translate-y-1/2 cursor-pointer text-gray-400 hover:text-gray-600"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          )}
+        </div>
+      </div>
 
-    // Generate thumbnail URL based on source
-    const getThumbnail = (tutorial) => {
-        if (tutorial.thumbnail) return tutorial.thumbnail;
-        
-        // Extract YouTube video ID and get thumbnail
-        if (tutorial.source === "youtube" && tutorial.video_link) {
-            const videoId = tutorial.video_link.split('/embed/')[1]?.split('?')[0];
-            if (videoId) {
-                return `https://img.youtube.com/vi/${videoId}/mqdefault.jpg`;
-            }
-        }
-        
-        // Default fallback
-        return "https://images.unsplash.com/photo-1611162617474-5b21e879e113?w=400&h=225&fit=crop";
-    };
+      {tutorialVideosError && !loading && (
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-600">
+          <span>{tutorialVideosError}</span>
+          <button
+            type="button"
+            onClick={() => fetchTutorialVideos()}
+            className="cursor-pointer rounded-lg bg-blue-600 px-4 py-1.5 text-white hover:bg-blue-700"
+          >
+            Try Again
+          </button>
+        </div>
+      )}
 
-    // Heading, search and the video grid are all known before the fetch returns
-    // — only the tutorials themselves are pending — so the page draws itself and
-    // greys out just the thumbnails, rather than replacing everything with a
-    // spinner and then re-laying the whole screen out.
-    if (tutorialVideosLoading) {
-        return (
-            <div className="min-h-full px-gutter py-4">
-                <div className="mb-8 flex flex-col gap-3">
-                    <Skeleton className="h-8 w-64 max-w-full rounded-lg" />
-                    <Skeleton className="h-3.5 w-96 max-w-full" tone="soft" />
-                </div>
-                <div className="mb-8">
-                    <Skeleton className="h-12 w-full rounded-lg" tone="soft" />
-                </div>
-                <Skeleton className="mb-6 h-4 w-40" />
-                <SkeletonCardGrid
-                    count={8}
-                    aspect="aspect-video"
-                    columns="grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
-                    gap="gap-6"
-                />
-            </div>
-        );
-    }
-
-    if (tutorialVideosError) {
-        return (
-            <>
-                <div className="min-h-full px-gutter py-4">
-                    <div className="text-center py-12 bg-surface rounded-xl border border-gray-200">
-                        <Video className="w-16 h-16 text-red-300 mx-auto mb-4" />
-                        <p className="text-red-500 text-lg mb-2">{tutorialVideosError}</p>
-                        <button
-                            onClick={handleRetry}
-                            className="mt-4 px-6 py-2 bg-blue-600 cursor-pointer text-white rounded-lg hover:bg-blue-700 transition-colors"
-                        >
-                            Try Again
-                        </button>
-                    </div>
-                </div>
-                <Toast 
-                    message={toast.message}
-                    isOpen={toast.isOpen}
-                    onClose={() => setToast({ ...toast, isOpen: false })}
-                    type={toast.type}
-                />
-            </>
-        );
-    }
-
-    return (
+      {loading ? (
         <>
-            <div className="min-h-full relative px-gutter py-4">
-                <div className="">
-                    {/* Header */}
-                    <div className="mb-8">
-                        <div className="flex items-center gap-3 mb-3">
-                            <h1 className="text-3xl font-bold text-gray-900">Tutorial Videos</h1>
-                        </div>
-                        <p className="text-gray-600">Master Creative Klux with step-by-step video guides</p>
-                    </div>
-
-                    {/* Search */}
-                    <div className="mb-8">
-                        <div className="relative">
-                            <Search className="absolute left-4 top-1/2 transform -translate-y-1/2 w-5 h-5 text-gray-400" />
-                            <input
-                                type="text"
-                                placeholder="Search tutorials..."
-                                value={searchQuery}
-                                onChange={(e) => setSearchQuery(e.target.value)}
-                                className="w-full pl-12 pr-4 py-3 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                            />
-                        </div>
-                    </div>
-
-                    {/* All Tutorials */}
-                    <div>
-                        <h2 className="text-lg font-medium text-gray-900 mb-6">
-                            All Tutorials ({filteredTutorials.length})
-                        </h2>
-                        {filteredTutorials.length === 0 ? (
-                            <div className="text-center py-12 bg-surface rounded-xl border border-gray-200">
-                                <Video className="w-16 h-16 text-gray-300 mx-auto mb-4" />
-                                <p className="text-gray-500 text-lg">No tutorials found</p>
-                                <p className="text-gray-400 text-sm mt-2">
-                                    {tutorialVideos.length === 0 ? "No tutorials available yet" : "Try adjusting your search"}
-                                </p>
-                            </div>
-                        ) : (
-                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-                                {filteredTutorials.map((tutorial) => (
-                                    <div
-                                        key={tutorial.id}
-                                        onClick={() => setSelectedVideo(tutorial)}
-                                        className="group cursor-pointer bg-surface rounded-xl overflow-hidden shadow hover:shadow-md transition-all duration-300 hover:-translate-y-1 border border-gray-100"
-                                    >
-                                        <div className="relative aspect-video bg-gray-900">
-                                            <img
-                                                src={getThumbnail(tutorial)}
-                                                alt={tutorial.title}
-                                                className="w-full h-full object-cover opacity-90 group-hover:opacity-100 transition-opacity"
-                                            />
-                                            <div className="absolute inset-0 bg-black/40 group-hover:bg-black/30 transition-all flex items-center justify-center">
-                                                <div className="w-14 h-14 bg-black/70 hover:bg-blue-700 rounded-full flex items-center justify-center group-hover:scale-110 transition-transform shadow-xl">
-                                                    <Play className="w-7 h-7 text-white ml-1" fill="white" />
-                                                </div>
-                                            </div>
-                                            {tutorial.difficulty && (
-                                                <div className="absolute top-2 left-2">
-                                                    <span className={`px-2 py-1 rounded-full text-xs font-bold ${getDifficultyColor(tutorial.difficulty)}`}>
-                                                        {tutorial.difficulty}
-                                                    </span>
-                                                </div>
-                                            )}
-                                            {tutorial.duration && (
-                                                <div className="absolute bottom-2 right-2 bg-black/80 px-2 py-1 rounded text-white text-xs font-medium flex items-center gap-1">
-                                                    <Clock className="w-3 h-3" />
-                                                    {tutorial.duration}
-                                                </div>
-                                            )}
-                                        </div>
-                                        <div className="p-4">
-                                            <h3 className="font-bold text-base text-gray-900 mb-2 group-hover:text-blue-600 transition-colors line-clamp-2">
-                                                {tutorial.title}
-                                            </h3>
-                                            <p className="text-gray-600 text-sm mb-3 line-clamp-2">
-                                                {tutorial.description}
-                                            </p>
-                                            <div className="flex items-center justify-between text-xs text-gray-500">
-                                                {tutorial.views && (
-                                                    <div className="flex items-center gap-1">
-                                                        <Eye className="w-3 h-3" />
-                                                        {tutorial.views}
-                                                    </div>
-                                                )}
-                                                {tutorial.feature && (
-                                                    <span className="text-blue-600 font-medium">{tutorial.feature}</span>
-                                                )}
-                                            </div>
-                                        </div>
-                                    </div>
-                                ))}
-                            </div>
-                        )}
-                    </div>
-                </div>
-
-                {/* Video Modal */}
-                {selectedVideo && (
-                    <div
-                        className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4"
-                        onClick={() => setSelectedVideo(null)}
-                    >
-                        <div
-                            className="bg-black relative rounded-lg max-w-5xl w-full overflow-hidden shadow-2xl"
-                            onClick={(e) => e.stopPropagation()}
-                        >
-                            <div className="relative aspect-video bg-black">
-                                <iframe
-                                    src={selectedVideo.video_link}
-                                    className="w-full h-full"
-                                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                                    allowFullScreen
-                                    title={selectedVideo.title}
-                                />
-                            </div>
-                            <div className="p-6">
-                                <div className="flex items-start justify-between mb-4">
-                                    <div className="flex-1">
-                                        <h2 className="text-2xl font-bold text-gray-50 mb-2">{selectedVideo.title}</h2>
-                                        <p className="text-gray-50 mb-4">{selectedVideo.description}</p>
-                                        <div className="flex items-center gap-4 text-sm text-gray-50 flex-wrap">
-                                            {selectedVideo.duration && (
-                                                <div className="flex items-center gap-1">
-                                                    <Clock className="w-4 h-4" />
-                                                    {selectedVideo.duration}
-                                                </div>
-                                            )}
-                                            {selectedVideo.views && (
-                                                <div className="flex items-center gap-1">
-                                                    <Eye className="w-4 h-4" />
-                                                    {selectedVideo.views} views
-                                                </div>
-                                            )}
-                                            {selectedVideo.difficulty && (
-                                                <span className={`px-3 py-1 rounded-full text-xs font-bold ${getDifficultyColor(selectedVideo.difficulty)}`}>
-                                                    {selectedVideo.difficulty}
-                                                </span>
-                                            )}
-                                            {selectedVideo.feature && (
-                                                <span className="px-3 py-1 rounded-full text-xs font-bold bg-gray-50 text-blue-700">
-                                                    {selectedVideo.feature}
-                                                </span>
-                                            )}
-                                            {selectedVideo.source && (
-                                                <span className="px-3 py-1 rounded-full text-xs font-bold bg-gray-50 text-gray-900 capitalize">
-                                                    {selectedVideo.source}
-                                                </span>
-                                            )}
-                                        </div>
-                                    </div>
-                                 
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                )}
-            </div>
-
-            {/* Toast Component */}
-            <Toast 
-                message={toast.message}
-                isOpen={toast.isOpen}
-                onClose={() => setToast({ ...toast, isOpen: false })}
-                type={toast.type}
-            />
+          <Skeleton className="mb-6 h-4 w-40" />
+          <SkeletonCardGrid
+            count={6}
+            aspect="aspect-video"
+            columns="grid-cols-1 sm:grid-cols-2 lg:grid-cols-3"
+            gap="gap-6"
+          />
         </>
-    );
+      ) : (
+        <>
+          {!tutorialVideosError && <p className="mb-6 text-sm text-gray-500">{count}</p>}
+          {filtered.length === 0 ? (
+            !tutorialVideosError && <NoResults searching={!!search} />
+          ) : (
+            <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+              {filtered.map((video) => (
+                <VideoCard key={video.id} video={video} />
+              ))}
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+function VideoCard({ video }) {
+  return (
+    <Link
+      href={`/help/tutorial-videos/${video.id}`}
+      className="group flex flex-col overflow-hidden rounded-lg border border-gray-200 bg-surface transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg"
+    >
+      <div className="relative aspect-video overflow-hidden bg-black">
+        <YoutubeThumb
+          video={video}
+          quality="mqdefault"
+          className="transition-transform duration-300 group-hover:scale-105"
+        />
+        <div className="absolute right-3 top-3">
+          <FreeBadge />
+        </div>
+        <div className="absolute inset-0 flex items-center justify-center">
+          <PlayDot
+            size="w-10 h-10 group-hover:w-14 group-hover:h-14"
+            icon="w-4 h-4 group-hover:w-6 group-hover:h-6"
+            className="opacity-80 shadow transition-all duration-200 group-hover:opacity-100 group-hover:shadow-xl"
+          />
+        </div>
+      </div>
+      <div className="flex flex-1 flex-col p-4">
+        <h3 className="line-clamp-2 text-sm font-bold text-gray-900 transition-colors group-hover:text-blue-600">
+          {video.title}
+        </h3>
+        <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-gray-500">
+          {video.description?.replace(/\r?\n/g, " ")}
+        </p>
+        <div className="mt-auto flex items-center justify-between pt-3 text-[10px]">
+          <span className="text-gray-400">{timeAgo(video.created_at)}</span>
+          <span className="font-medium tracking-wide text-blue-600">WATCH NOW →</span>
+        </div>
+      </div>
+    </Link>
+  );
+}
+
+function NoResults({ searching }) {
+  return (
+    <div className="flex flex-col items-center py-20 text-center">
+      <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-gray-100">
+        <Video className="h-8 w-8 text-gray-400" />
+      </div>
+      <p className="font-medium text-gray-600">No tutorials found</p>
+      <p className="mt-1 text-sm text-gray-400">
+        {searching ? "Try a different search term" : "No tutorials available yet"}
+      </p>
+    </div>
+  );
 }

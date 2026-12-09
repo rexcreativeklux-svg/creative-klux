@@ -12,6 +12,7 @@ import {
   // Lucide's diagonal chain link. Renamed because `Link` is next/link here.
   Link as ChainLink,
   ShoppingCart,
+  Video,
   CreditCard,
   ChevronRight,
   User,
@@ -378,9 +379,15 @@ const Sidebar = ({
     { label: "Gallery", href: "/gallery", icon: Image },
     { label: "Connections", href: "/integrations", icon: ChainLink },
     { label: "Resell", href: "/resell", icon: ShoppingCart },
+    { label: "Tutorial Videos", href: "/help/tutorial-videos", icon: Video },
     { label: "Plans And Billing", href: "/billing", icon: CreditCard },
     { label: "Help", href: "/help", icon: HelpCircle },
   ];
+  // /help/tutorial-videos also sits under /help: light only the closest match.
+  const activeBottomHref = bottomMenuLinks
+    .map(({ href }) => href)
+    .filter(isActive)
+    .sort((a, b) => b.length - a.length)[0];
 
   // ── Link item ──────────────────────────────────────────────────
   // `active` is decided by the LIST (see renderNavList), not by the item, so a
@@ -700,7 +707,7 @@ const Sidebar = ({
                       onNavigate?.();
                     }}
                     className={`flex items-center gap-3 px-4 py-2.5 text-[13px] transition-colors hover:bg-gray-100
-              ${isActive(href) ? "text-blue-600 font-semibold" : "text-gray-900 font-medium"}`}
+              ${href === activeBottomHref ? "text-blue-600 font-semibold" : "text-gray-900 font-medium"}`}
                   >
                     <Icon className="h-4 w-4 shrink-0 text-gray-500" />
                     {label}

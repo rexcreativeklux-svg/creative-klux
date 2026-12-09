@@ -2187,14 +2187,17 @@ export function AuthProvider({ children }) {
         throw new Error(data.message || "Failed to fetch tutorial videos");
       }
 
-      // Normalize response (supports both { videos: [...] } and direct array)
+      // Normalize response (supports both { videos: [...] } and direct array).
+      // A lone { data: {...} } object is wrapped into a list of one.
       const videos = Array.isArray(data)
         ? data
         : Array.isArray(data.videos)
           ? data.videos
-          : data.data && Array.isArray(data.data)
+          : Array.isArray(data.data)
             ? data.data
-            : [];
+            : data.data && typeof data.data === "object"
+              ? [data.data]
+              : [];
 
       setTutorialVideos(videos);
       return videos;
@@ -2207,6 +2210,35 @@ export function AuthProvider({ children }) {
       setTutorialVideosLoading(false);
     }
   }, [token]);
+
+  // GET /tutorial-videos/{id} → { data: {...} }. Returns the video, or throws
+  // with the backend's message so the page can show it.
+  const fetchTutorialVideoById = useCallback(
+    async (id) => {
+      const res = await authFetch(`${API_FETCH_TUTORIAL_VIDEOS}/${id}`, {
+        method: "GET",
+        headers: { "Content-Type": "application/json" },
+      });
+
+      let data;
+      try {
+        data = JSON.parse(await res.text());
+      } catch {
+        throw new Error("Invalid response from server");
+      }
+
+      if (!res.ok) {
+        throw new Error(data?.message || "Failed to load tutorial video.");
+      }
+
+      const video = data?.data ?? data;
+      if (!video || typeof video !== "object" || video.id == null) {
+        throw new Error("Failed to load tutorial video.");
+      }
+      return video;
+    },
+    [authFetch],
+  );
 
   // const generateCustomCreative = async ({ creativeType, categoryType, ...formPayload }) => {
   //   if (!token) {
@@ -4089,6 +4121,7 @@ export function AuthProvider({ children }) {
         tutorialVideosLoading,
         tutorialVideosError,
         fetchTutorialVideos,
+        fetchTutorialVideoById,
         activePackage,
         packageLoading,
         fetchPackage,

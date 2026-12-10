@@ -46,6 +46,8 @@ const plural = (n) => `${n} design${n === 1 ? "" : "s"}`;
  * @param {(ids: Array) => void} props.onRemove Takes designs off the pane.
  * @param {boolean} [props.running] A run is still landing designs — removing
  *   cards then would have them come back with its next batch.
+ * @param {string} [props.removeFrom] Where Delete takes them from, for its
+ *   confirm ("this chat", "these results").
  */
 export default function ChatDesignsBulkBar({
   selected,
@@ -55,6 +57,7 @@ export default function ChatDesignsBulkBar({
   saving,
   onRemove,
   running = false,
+  removeFrom = "this chat",
 }) {
   const { uploadMedia } = useAuth();
   const count = selected.length;
@@ -205,7 +208,7 @@ export default function ChatDesignsBulkBar({
           <ConfirmDialog
             open={confirming}
             title={`Delete ${plural(count)}?`}
-            message={`${plural(count)} will be removed from this chat. Any you haven't saved can't be brought back.`}
+            message={`${plural(count)} will be removed from ${removeFrom}. Any you haven't saved can't be brought back.`}
             confirmLabel="Delete"
             cancelLabel="Keep them"
             variant="danger"

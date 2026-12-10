@@ -1,7 +1,7 @@
 "use client";
 // AdPreview.jsx
 
-import React, { useState, useRef, useEffect } from "react";
+import React, { useState, useRef, useEffect, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Eye,
@@ -9,10 +9,9 @@ import {
   Calendar,
   Download,
   MoreVertical,
+  MoreHorizontal,
   CheckCircle2,
   ImageIcon,
-  Save,
-  Edit3,
   Check,
   ChevronLeft,
   Star,
@@ -22,6 +21,29 @@ import {
 import { renderDesignToCanvas } from "@/(lib)/design/renderDesign";
 import { fromScraiveElements } from "@/(lib)/design/scraiveCompat";
 import CopySnippet from "@/app/(components)/creatives/CopySnippet";
+// The chat's card menu and bulk bar, so these results act like the chat's.
+import ChatDesignsBulkBar from "./ai-chat-page/ChatDesignsBulkBar";
+import useDesignCardMenu from "./ai-chat-page/useDesignCardMenu";
+import { saveTypeFor } from "./ai-chat-page/designActions";
+
+/**
+ * A variation with its canvas as an object. DesignCanvas tolerates a JSON
+ * string wrapping { canvas, elements }, but the card menu's paint / save /
+ * publish read `canvas` and `elements` directly.
+ */
+function withParsedCanvas(v) {
+  if (typeof v?.canvas !== "string") return v;
+  try {
+    const design = JSON.parse(v.canvas);
+    return {
+      ...v,
+      canvas: design?.canvas || design,
+      elements: Array.isArray(v.elements) ? v.elements : design?.elements || [],
+    };
+  } catch {
+    return v;
+  }
+}
 
 /* ─── DesignCanvas (shared renderer) ───────────────────────── */
 function DesignCanvas({ variation, scraive = variation?.source === "scraive" }) {
@@ -102,16 +124,38 @@ function DesignResultPanel({
   showToast,
   creativeType = "ads",
 }) {
-  const [selectedIds, setSelectedIds] = useState([]);
+  // The ticked designs (objects, as the bulk bar takes them).
+  const [selected, setSelected] = useState([]);
+  // Designs taken off the pane with the bulk bar's Delete. Nothing here is on
+  // the server until it's saved, so removing is only hiding them.
+  const [removedIds, setRemovedIds] = useState(() => new Set());
   // Read variations directly from result so progressive batches re-render
-  const variations = result?.variations || [];
+  const rawVariations = result?.variations;
+  const arrived = rawVariations?.length || 0;
+  const variations = useMemo(
+    () =>
+      (rawVariations || [])
+        .filter((v) => !removedIds.has(v.id))
+        .map(withParsedCanvas),
+    [rawVariations, removedIds],
+  );
   const expectedCount = Number.isFinite(result?.expectedCount)
     ? result.expectedCount
     : 0;
   const done = Boolean(result?.done);
-  const pendingCount = Math.max(0, expectedCount - variations.length);
+  // Against what ARRIVED, not what's left after a delete — removing a card
+  // mustn't bring a shimmer back in its place.
+  const pendingCount = Math.max(0, expectedCount - arrived);
   const isLoadingMore = !done && pendingCount > 0;
   const [saving, setSaving] = useState(false);
+
+  const { openMenu, openMenuId, editingId, overlays } = useDesignCardMenu({
+    variations,
+    saveDesign,
+    activeBrandId,
+    creativeType,
+    logTag: "studio",
+  });
   // "result" = the redesigned variations, "design" = the public-fetch
   // templates we sent to redesign. Every form puts those on result.payload,
   // and handleResult's append keeps payload, so they survive later batches.
@@ -120,35 +164,45 @@ function DesignResultPanel({
     ? result.payload.templates
     : [];
 
-  const toggleSelect = (id) =>
-    setSelectedIds((prev) =>
-      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
+  const isSelected = (id) => selected.some((s) => s.id === id);
+
+  const toggleSelect = (v) =>
+    setSelected((prev) =>
+      prev.some((s) => s.id === v.id)
+        ? prev.filter((s) => s.id !== v.id)
+        : [...prev, v],
     );
 
-  const selectAll = () =>
-    setSelectedIds(
-      selectedIds.length === variations.length
-        ? []
-        : variations.map((v) => v.id),
-    );
+  const allSelected =
+    variations.length > 0 && selected.length === variations.length;
+  const selectAll = () => setSelected(allSelected ? [] : variations);
 
+  const removeDesigns = (ids) => {
+    const gone = new Set(ids);
+    setRemovedIds((prev) => new Set([...prev, ...gone]));
+    setSelected((prev) => prev.filter((s) => !gone.has(s.id)));
+  };
+
+  // The bulk bar's Save. Locked while it runs — saveDesign paints every
+  // design before uploading, so a second click would save them twice.
   const handleSave = async () => {
-    if (!selectedIds.length) {
-      showToast?.("Select at least one design to save");
-      return;
-    }
+    if (saving || !selected.length) return;
     setSaving(true);
-    const toSave = variations.filter((v) => selectedIds.includes(v.id));
     try {
-      const res = await saveDesign?.(activeBrandId, toSave, creativeType);
+      const res = await saveDesign?.(
+        activeBrandId,
+        selected,
+        saveTypeFor(creativeType),
+      );
       if (res?.ok) {
-        setSelectedIds([]);
+        setSelected([]);
         showToast?.("Design(s) saved successfully ✓");
       } else showToast?.(res?.message || "Failed to save designs");
     } catch {
       showToast?.("Failed to save designs");
+    } finally {
+      setSaving(false);
     }
-    setSaving(false);
   };
 
   const scoreNum = (v) =>
@@ -215,7 +269,7 @@ function DesignResultPanel({
             <span style={{ fontSize: 11, fontWeight: 600, color: "var(--color-gray-600)" }}>
               {isLoadingMore
                 ? `Generating ${variations.length} of ${expectedCount} designs…`
-                : `${variations.length} designs ready`}
+                : `${variations.length} design${variations.length === 1 ? "" : "s"} ready`}
             </span>
           </div>
 
@@ -286,63 +340,8 @@ function DesignResultPanel({
               cursor: "pointer",
             }}
           >
-            {selectedIds.length === variations.length
-              ? "Deselect All"
-              : "Select All"}
+            {allSelected ? "Deselect All" : "Select All"}
           </button>
-
-          <AnimatePresence>
-            {selectedIds.length > 0 && (
-              <motion.div
-                initial={{ opacity: 0, scale: 0.9 }}
-                animate={{ opacity: 1, scale: 1 }}
-                exit={{ opacity: 0, scale: 0.9 }}
-                style={{ display: "flex", alignItems: "center", gap: 6 }}
-              >
-                {/* Edit — no action yet */}
-                <button
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 5,
-                    padding: "5px 10px",
-                    borderRadius: 8,
-                    border: "1px solid var(--color-gray-200)",
-                    background: "var(--color-surface)",
-                    fontSize: 11,
-                    fontWeight: 500,
-                    color: "var(--color-gray-600)",
-                    cursor: "pointer",
-                  }}
-                >
-                  <Edit3 size={12} /> Edit
-                </button>
-
-                {/* Save */}
-                <button
-                  onClick={handleSave}
-                  disabled={saving}
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 5,
-                    padding: "5px 12px",
-                    borderRadius: 8,
-                    background: "#22c55e",
-                    border: "none",
-                    fontSize: 11,
-                    fontWeight: 600,
-                    color: "#fff",
-                    cursor: saving ? "not-allowed" : "pointer",
-                    opacity: saving ? 0.7 : 1,
-                  }}
-                >
-                  <Save size={12} />
-                  {saving ? "Saving…" : `Save ${selectedIds.length}`}
-                </button>
-              </motion.div>
-            )}
-          </AnimatePresence>
         </div>
       </div>
 
@@ -432,7 +431,7 @@ function DesignResultPanel({
           ))}
 
         {view === "result" && variations.map((v) => {
-          const isSelected = selectedIds.includes(v.id);
+          const picked = isSelected(v.id);
           const score = scoreNum(v);
           const scoreLabel =
             String(v.copy?.performance_score ?? "")
@@ -442,7 +441,8 @@ function DesignResultPanel({
           return (
             <div
               key={v.id}
-              onClick={() => toggleSelect(v.id)}
+              onClick={() => toggleSelect(v)}
+              className="group"
               style={{
                 breakInside: "avoid",
                 marginBottom: 10,
@@ -450,18 +450,35 @@ function DesignResultPanel({
                 overflow: "hidden",
                 // The selected green stays literal — a state colour, legible
                 // against either background.
-                border: isSelected
+                border: picked
                   ? "2px solid #22c55e"
                   : "1.5px solid var(--color-gray-200)",
                 background: "var(--color-surface)",
                 cursor: "pointer",
                 position: "relative",
-                boxShadow: isSelected
+                boxShadow: picked
                   ? "0 0 0 3px rgba(34,197,94,0.14)"
                   : "0 1px 4px rgba(0,0,0,0.05)",
                 transition: "border-color 0.15s, box-shadow 0.15s",
               }}
             >
+              {/* ⋯ card actions — the chat's menu. Always shown below `lg`
+                  (no hover on a phone), and kept on while its menu is open.
+                  openMenu stops the click from toggling the selection. */}
+              <button
+                type="button"
+                onClick={(e) => openMenu(v, e)}
+                aria-label="Design actions"
+                disabled={editingId === v.id}
+                className={`absolute right-2 top-2 z-10 flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-surface/90 text-gray-700 shadow transition-opacity hover:text-blue-600 ${
+                  openMenuId === v.id || editingId === v.id
+                    ? "opacity-100"
+                    : "opacity-100 lg:opacity-0 lg:group-hover:opacity-100"
+                }`}
+              >
+                <MoreHorizontal className="h-4 w-4" />
+              </button>
+
               {/* checkbox */}
               <div
                 style={{
@@ -472,8 +489,8 @@ function DesignResultPanel({
                   width: 18,
                   height: 18,
                   borderRadius: "50%",
-                  background: isSelected ? "#22c55e" : "var(--color-surface)",
-                  border: isSelected ? "none" : "1.5px solid var(--color-gray-300)",
+                  background: picked ? "#22c55e" : "var(--color-surface)",
+                  border: picked ? "none" : "1.5px solid var(--color-gray-300)",
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "center",
@@ -481,7 +498,7 @@ function DesignResultPanel({
                   transition: "all 0.15s",
                 }}
               >
-                {isSelected && <Check size={10} color="#fff" strokeWidth={3} />}
+                {picked && <Check size={10} color="#fff" strokeWidth={3} />}
               </div>
 
               {/* canvas */}
@@ -629,6 +646,39 @@ function DesignResultPanel({
             </div>
           ))}
       </div>
+
+      {/* ── bulk actions — the chat's bar (Save, Email to client, Save to
+          Drive, Download, Save to gallery, Delete), while anything is ticked.
+          Sticky, because the studio page scrolls this whole panel rather than
+          the grid inside it. ── */}
+      {view === "result" && selected.length > 0 && (
+        <div
+          style={{
+            position: "sticky",
+            bottom: 12,
+            zIndex: 20,
+            display: "flex",
+            justifyContent: "center",
+            padding: "0 12px 12px",
+            pointerEvents: "none",
+          }}
+        >
+          <div style={{ pointerEvents: "auto", maxWidth: "100%" }}>
+            <ChatDesignsBulkBar
+              selected={selected}
+              all={variations}
+              setSelected={setSelected}
+              onSave={handleSave}
+              saving={saving}
+              onRemove={removeDesigns}
+              running={isLoadingMore}
+              removeFrom="these results"
+            />
+          </div>
+        </div>
+      )}
+
+      {overlays}
     </div>
   );
 }
@@ -706,7 +756,9 @@ const AdPreview = ({
           flexDirection: "column",
           background: "var(--color-page)",
           borderRadius: 16,
-          overflow: "hidden",
+          // clip, not hidden: hidden makes this a scroll container, and the
+          // bulk bar's position: sticky would then never stick.
+          overflow: "clip",
           border: "1px solid var(--color-gray-200)",
         }}
       >

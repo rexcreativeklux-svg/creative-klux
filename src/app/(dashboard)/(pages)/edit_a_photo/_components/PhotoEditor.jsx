@@ -59,7 +59,7 @@ import {
 import { toast } from "sonner";
 import { useAuth } from "@/context/AuthContext";
 import { brandedFileName } from "@/utils/downloadName";
-import { studioPresetById } from "../../product-studio/studioPresets";
+import { studioPresetById, BATCH_IMAGES_KEY } from "../../product-studio/studioPresets";
 import { productBounds, cropToBounds } from "../../product-studio/trimCutout";
 
 const topTools = [
@@ -652,6 +652,34 @@ function resolveItem(item, color) {
 // our same-origin proxy so: (1) crossOrigin='anonymous' loads succeed (otherwise the image
 // errors out and the layer is never added), and (2) canvas export isn't tainted. Leave
 // data:/blob: URLs alone.
+/** The most photos one batch can hold (each is exported in turn). */
+const BATCH_MAX = 20;
+
+// Batch editing: the fields that belong to one photo rather than to the shared
+// style (everything else in the history snapshot). See switchBatchPhoto.
+const BATCH_PHOTO_FIELDS = [
+  "originalUrl", "processedUrl", "removeBg",
+  "imgW", "imgH", "imgCrop", "imgHidden", "posX", "posY", "scale",
+  "rotation", "flipH", "flipV", "hPersp", "vPersp", "tile",
+  "brightness", "contrast", "saturation", "highlights", "shadowsAdj",
+  "sharpen", "hue", "warmth", "adjOpacity",
+];
+
+/**
+ * Resolve once the editor has stopped changing: nothing processing and no
+ * render for 700ms (every async step — cutout, baked effects, shadow
+ * sprites — ends in one). Gives up after 30s.
+ */
+async function waitForEditorSettle(processingRef, lastRenderAtRef) {
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const start = performance.now();
+  await sleep(200);
+  while (performance.now() - start < 30000) {
+    if (!processingRef.current && performance.now() - lastRenderAtRef.current > 700) return;
+    await sleep(100);
+  }
+}
+
 const proxiedSrc = (src) =>
   typeof src === "string" && /^https?:/i.test(src)
     ? `/api/proxy-image?url=${encodeURIComponent(src)}`
@@ -2159,7 +2187,7 @@ async function computeRenderSrc(srcUrl, p) {
   return src;
 }
 
-export default function PhotoEditor({ mode, onClose, initialImageUrl, initialPreset }) {
+export default function PhotoEditor({ mode, onClose, initialImageUrl, initialPreset, batchImages: initialBatchImages }) {
   // Product Studio preset this editor was opened from (?preset=<id>) — see
   // product-studio/studioPresets.js and applyStudioPreset below.
   const studioPreset = studioPresetById(initialPreset);
@@ -5305,6 +5333,207 @@ export default function PhotoEditor({ mode, onClose, initialImageUrl, initialPre
     }
   };
 
+  // ── Batch: several photos, one style ─────────────────────────────────────
+  // Product Studio's Batch opens the editor with more than one photo. The style
+  // (background, canvas, text, shadow, filter, effects) is shared: it stays on
+  // screen as you move between photos, so a change to it shows on every one.
+  // What belongs to the photo itself (BATCH_PHOTO_FIELDS — the product, where
+  // it sits, its crop and its light/colour adjustments) is kept per photo.
+  // Opened from Batch: the strip and its + only exist then. The list grows
+  // when photos are added with + (up to BATCH_MAX).
+  const isBatch = Array.isArray(initialBatchImages) && initialBatchImages.length > 1;
+  const [batchImages, setBatchImages] = useState(initialBatchImages || []);
+  const [batchAddOpen, setBatchAddOpen] = useState(false); // + picker
+  const batchRoom = BATCH_MAX - batchImages.length;
+  const addBatchPhotos = (urls) => {
+    const fresh = urls.filter((u) => u && !batchImages.includes(u)).slice(0, batchRoom);
+    if (!fresh.length) {
+      toast("Those photos are already in the batch");
+      return;
+    }
+    const next = [...batchImages, ...fresh];
+    setBatchImages(next);
+    // Keep a reload of this page showing them too (see edit_a_photo/page.jsx).
+    try {
+      sessionStorage.setItem(BATCH_IMAGES_KEY, JSON.stringify(next));
+    } catch {
+      /* storage full or blocked — the batch still works until reload */
+    }
+    toast.success(`Added ${fresh.length} photo${fresh.length > 1 ? "s" : ""}`);
+  };
+  const [batchIndex, setBatchIndex] = useState(0);
+  const [batchBusy, setBatchBusy] = useState(false); // exporting / saving all
+  const batchStatesRef = useRef({}); // index → that photo's own fields
+
+  // Lets the export loop wait until a switched-to photo has finished drawing:
+  // every async step (cutout, baked effects, shadow sprites) ends in a render.
+  const lastRenderAtRef = useRef(0);
+  const processingRef = useRef(false);
+  const waitForSettle = () => waitForEditorSettle(processingRef, lastRenderAtRef);
+
+  /** A photo shown for the first time: it takes the current style as it is. */
+  const loadBatchPhoto = async (url) => {
+    if (slotRef.current) {
+      await fillSlot(url); // template / size canvas: into the product slot
+      return;
+    }
+    const src = proxiedSrc(url);
+    const keepCutout = removeBg;
+    setOriginalUrl(src);
+    setProcessedUrl(null);
+    setRemoveBg(false);
+    setSubjectRemoved(false);
+    setSelected(true);
+    setImgW(null);
+    setImgH(null); // refit to this photo's own ratio
+    setImgCrop(null);
+    setImgHidden(false);
+    setPosX(0);
+    setPosY(0);
+    setScale(100);
+    setRotation(0);
+    setFlipH(false);
+    setFlipV(false);
+    setHPersp(0);
+    setVPersp(0);
+    setTile(1);
+    setBrightness(0);
+    setContrast(0);
+    setSaturation(0);
+    setHighlights(0);
+    setShadowsAdj(0);
+    setSharpen(0);
+    setHue(0);
+    setWarmth(0);
+    setAdjOpacity(100);
+    // The first photo's background was removed, so this one's is too.
+    if (keepCutout) await runBgRemoval(src);
+  };
+
+  const switchBatchPhoto = async (next) => {
+    if (!isBatch || next === batchIndex || next < 0 || next >= batchImages.length) return;
+    if (processing) {
+      toast("Wait for this photo to finish first");
+      return;
+    }
+    const snap = JSON.parse(snapKey);
+    const own = { _fit: { ...imgFitRef.current } };
+    BATCH_PHOTO_FIELDS.forEach((k) => {
+      own[k] = snap[k];
+    });
+    batchStatesRef.current[batchIndex] = own;
+
+    // A "photo" background (Original Image) is the photo itself, so it changes
+    // with the photo rather than staying as the first one.
+    let bg = canvasBg;
+    const prevSrc = proxiedSrc(batchImages[batchIndex]);
+    const nextSrc = proxiedSrc(batchImages[next]);
+    if (canvasBg.type === "image" && (canvasBg.src === prevSrc || canvasBg.src === batchImages[batchIndex])) {
+      bg = { ...canvasBg, src: nextSrc };
+      setCanvasBg(bg);
+    }
+
+    setBatchIndex(next);
+    setSelectedLayerId(null);
+    setEditingLayerId(null);
+    // Undo belongs to one photo: stepping back must not bring another one back.
+    setHistory([]);
+    setHistIndex(-1);
+
+    const saved = batchStatesRef.current[next];
+    if (saved) {
+      const { _fit, ...fields } = saved;
+      applySnapshot({ ...snap, ...fields, canvasBg: bg });
+      applyingHistoryRef.current = false; // record it as this photo's first step
+      imgFitRef.current = _fit || imgFitRef.current;
+      setSubjectRemoved(false);
+    } else {
+      await loadBatchPhoto(batchImages[next]);
+    }
+  };
+  // The export loop runs across renders, so it calls the latest of these.
+  const switchBatchRef = useRef(switchBatchPhoto);
+  const exportBlobRef = useRef(exportBlob);
+  useEffect(() => {
+    lastRenderAtRef.current = performance.now();
+    processingRef.current = processing;
+    switchBatchRef.current = switchBatchPhoto;
+    exportBlobRef.current = exportBlob;
+  });
+
+  /**
+   * Show each photo in turn and hand its export to `onEach(blob, i)`, then go
+   * back to the photo that was open.
+   */
+  const forEachBatchExport = async (format, onEach, label) => {
+    const back = batchIndex;
+    const tId = toast.loading(`${label} 1 of ${batchImages.length}…`);
+    setBatchBusy(true);
+    let done = 0;
+    try {
+      for (let i = 0; i < batchImages.length; i++) {
+        toast.loading(`${label} ${i + 1} of ${batchImages.length}…`, { id: tId });
+        await switchBatchRef.current(i);
+        await waitForSettle();
+        const blob = await exportBlobRef.current(format);
+        if (!blob) throw new Error(`Couldn't export photo ${i + 1}`);
+        await onEach(blob, i);
+        done++;
+      }
+      return { tId, done };
+    } catch (err) {
+      toast.dismiss(tId);
+      throw err;
+    } finally {
+      await switchBatchRef.current(back);
+      setBatchBusy(false);
+    }
+  };
+
+  const handleBatchDownload = async (format = "png") => {
+    if (batchBusy) return;
+    const ext = format === "jpeg" ? "jpg" : "png";
+    try {
+      const { default: JSZip } = await import("jszip");
+      const zip = new JSZip();
+      const { tId } = await forEachBatchExport(
+        format,
+        (blob, i) => zip.file(brandedFileName(ext).replace(`.${ext}`, `-${i + 1}.${ext}`), blob),
+        "Exporting",
+      );
+      const zipBlob = await zip.generateAsync({ type: "blob" });
+      const url = URL.createObjectURL(zipBlob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = brandedFileName("zip");
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      toast.success(`Downloaded ${batchImages.length} photos`, { id: tId });
+    } catch (err) {
+      console.error("Batch download error:", err);
+      toast.error(err?.message || "Could not export the photos");
+    }
+  };
+
+  const handleBatchSave = async () => {
+    if (batchBusy || saving) return;
+    setSaving(true);
+    try {
+      const { tId, done } = await forEachBatchExport(
+        "png",
+        (blob) =>
+          uploadMedia(new File([blob], brandedFileName("png"), { type: "image/png" })),
+        "Saving",
+      );
+      toast.success(`Saved ${done} photos to your Image Gallery`, { id: tId });
+    } catch (err) {
+      console.error("Batch save error:", err);
+      toast.error(err?.message || "Could not save the photos");
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const handleRetouchRelight = (type) => {
     if (!displayImage) {
       toast.error("Upload an image first");
@@ -5441,7 +5670,7 @@ export default function PhotoEditor({ mode, onClose, initialImageUrl, initialPre
           }}
           downloadMenuOpen={downloadMenuOpen}
           setDownloadMenuOpen={setDownloadMenuOpen}
-          onDownload={handleDownload}
+          onDownload={isBatch ? handleBatchDownload : handleDownload}
           onShare={handleShare}
         />
 
@@ -5493,6 +5722,61 @@ export default function PhotoEditor({ mode, onClose, initialImageUrl, initialPre
             className="flex-1 flex flex-col items-center justify-center relative p-8"
             onClick={() => setSelected(false)}
           >
+            {/* Batch: every photo picked, one style on all of them. */}
+            {isBatch && (
+              <div
+                className="absolute bottom-4 left-1/2 z-30 flex max-w-[90%] -translate-x-1/2 items-center gap-2 overflow-x-auto rounded-xl bg-white/95 p-2 shadow-md dark:bg-surface"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <span className="shrink-0 px-1 text-xs font-medium text-gray-500">
+                  {batchIndex + 1} / {batchImages.length}
+                </span>
+                {batchImages.map((url, i) => (
+                  <button
+                    key={`${url}-${i}`}
+                    type="button"
+                    disabled={batchBusy || processing}
+                    onClick={() => switchBatchPhoto(i)}
+                    title={`Photo ${i + 1}`}
+                    className={`h-12 w-12 shrink-0 overflow-hidden rounded-lg border-2 transition cursor-pointer disabled:cursor-wait ${
+                      i === batchIndex
+                        ? "border-blue-600"
+                        : "border-transparent opacity-70 hover:opacity-100"
+                    }`}
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={url} alt="" className="h-full w-full object-cover" />
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  disabled={batchBusy || batchRoom <= 0}
+                  onClick={() => setBatchAddOpen(true)}
+                  title={batchRoom > 0 ? "Add photos" : `A batch holds up to ${BATCH_MAX} photos`}
+                  className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg border-2 border-dashed border-gray-300 text-gray-500 transition hover:border-blue-500 hover:text-blue-600 cursor-pointer disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  <Plus className="h-5 w-5" />
+                </button>
+              </div>
+            )}
+            {batchAddOpen && (
+              // Own layer: the picker sits at z-50, under this editor's z-100.
+              <div className="relative" style={{ zIndex: 300 }} onClick={(e) => e.stopPropagation()}>
+                <MediaPickerModal
+                  isOpen
+                  onClose={() => setBatchAddOpen(false)}
+                  onCancel={() => setBatchAddOpen(false)}
+                  maxSelectable={Math.min(5, batchRoom)}
+                  initialTab="library"
+                  onApply={(images) => {
+                    setBatchAddOpen(false);
+                    addBatchPhotos(
+                      (images || []).map((img) => img?.large || img?.src),
+                    );
+                  }}
+                />
+              </div>
+            )}
             <div
               className="relative"
               style={{ width: canvasSize.w, height: canvasSize.h }}
@@ -7657,7 +7941,7 @@ export default function PhotoEditor({ mode, onClose, initialImageUrl, initialPre
                 selectedLayer={selectedLayer}
                 selectedLayerId={selectedLayerId}
                 updateLayer={updateLayer}
-                handleSave={handleSave}
+                handleSave={isBatch ? handleBatchSave : handleSave}
                 saving={saving}
                 fonts={BRAND_FONTS}
                 loadWebFont={loadWebFont}
@@ -7718,7 +8002,7 @@ export default function PhotoEditor({ mode, onClose, initialImageUrl, initialPre
                 hasActiveImage={hasActiveImage}
                 alignActiveCenter={alignActiveCenter}
                 alignActiveMiddle={alignActiveMiddle}
-                handleSave={handleSave}
+                handleSave={isBatch ? handleBatchSave : handleSave}
                 saving={saving}
                 applyingAi={applyingAi}
                 handleRetouchRelight={handleRetouchRelight}

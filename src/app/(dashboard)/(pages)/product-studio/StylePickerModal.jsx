@@ -25,8 +25,10 @@ const proxied = (url) =>
  * @param {(item: object) => void} props.onPick a style was chosen
  * @param {() => void} props.onPlainEditor open the photo with no style
  * @param {() => void} props.onClose
+ * @param {number} [props.count] how many photos were picked (Batch); the
+ *   first is shown, and the style chosen goes on all of them
  */
-export default function StylePickerModal({ imageUrl, onPick, onPlainEditor, onClose }) {
+export default function StylePickerModal({ imageUrl, onPick, onPlainEditor, onClose, count = 1 }) {
   // {status:"cutting", pct} → {status:"ready", photo} | {status:"error"}
   const [state, setState] = useState({ status: "cutting", pct: 0 });
 
@@ -73,7 +75,11 @@ export default function StylePickerModal({ imageUrl, onPick, onPlainEditor, onCl
           <img src={imageUrl} alt="" className="h-9 w-9 rounded-lg object-cover" />
           <div className="min-w-0 flex-1">
             <h3 className="text-sm font-semibold text-gray-900">Pick a style</h3>
-            <p className="text-xs text-gray-500">Every style, with your photo in it</p>
+            <p className="text-xs text-gray-500">
+              {count > 1
+                ? `One style for all ${count} photos, shown with the first`
+                : "Every style, with your photo in it"}
+            </p>
           </div>
           <button
             type="button"

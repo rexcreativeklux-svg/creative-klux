@@ -702,3 +702,6 @@ export function studioPresetById(id) {
 
 /** Where a tile sends the user. */
 export const presetHref = (id) => `/edit_a_photo?mode=start&preset=${encodeURIComponent(id)}`;
+
+/** Session-storage key for Batch's photo list, read by /edit_a_photo?batch=1. */
+export const BATCH_IMAGES_KEY = "ck_batch_images";

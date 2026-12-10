@@ -45,7 +45,7 @@ import ToolPresetRow from "@/app/(components)/product-studio/ToolPresetRow";
 import TemplateBrowserModal from "@/app/(components)/product-studio/TemplateBrowserModal";
 import { PresetStrip } from "./PresetStrip";
 import { getStarted } from "./presetSections";
-import { STUDIO_SECTIONS, presetHref } from "./studioPresets";
+import { STUDIO_SECTIONS, presetHref, BATCH_IMAGES_KEY } from "./studioPresets";
 import StudioPresetTile, { useStudioPresetFonts } from "./StudioPresetTile";
 import CustomSizeDialog from "./CustomSizeDialog";
 import StylePickerModal from "./StylePickerModal";
@@ -89,19 +89,19 @@ const BACKGROUND_SECTIONS = STUDIO_SECTIONS.filter((s) =>
 const tools = [
   {
     id: "start",
-    label: "Edit a photo",
+    label: "Edit product photo",
     Icon: Image,
     primary: true,
     color: "bg-blue-100 text-blue-600",
   },
-  {
-    // Routing id stays `bgremove` (openTool, the batch page and the in-modal
-    // switcher all key off it); only the label is user-facing.
-    id: "bgremove",
-    label: "Instant Backdrop",
-    Icon: Scissors,
-    color: "bg-red-100 text-red-600",
-  },
+  // {
+  //   // Routing id stays `bgremove` (openTool, the batch page and the in-modal
+  //   // switcher all key off it); only the label is user-facing.
+  //   id: "bgremove",
+  //   label: "Instant Backdrop",
+  //   Icon: Scissors,
+  //   color: "bg-red-100 text-red-600",
+  // },
   {
     id: "batch",
     label: "Batch",
@@ -177,6 +177,10 @@ const tools = [
 export default function ProductPhotos() {
   const [search, setSearch] = useState("");
   const [addImagesOpen, setAddImagesOpen] = useState(false); // Photoroom-style picker (the "Edit a photo" flow)
+  // Batch runs the same flow with several photos: every one is picked here,
+  // one style is chosen, and the editor opens with all of them.
+  const [batchPick, setBatchPick] = useState(false); // the picker is open for Batch
+  const [batchUrls, setBatchUrls] = useState(null); // the photos picked for Batch
   const router = useRouter();
   const [virtualModelOpen, setVirtualModelOpen] = useState(false);
   const [stagingOpen, setStagingOpen] = useState(false);
@@ -206,7 +210,24 @@ export default function ProductPhotos() {
 
   // The "Edit a photo" flow opens the Photoroom-style Add images picker first;
   // picking an image there navigates to /edit_a_photo with it preloaded.
-  const openAddImages = () => setAddImagesOpen(true);
+  const openAddImages = (batch = false) => {
+    setBatchPick(batch);
+    setAddImagesOpen(true);
+  };
+
+  /**
+   * Open the editor on the picked photo(s). With more than one (Batch), the
+   * list goes to session storage and the editor shows all of them.
+   */
+  const openEditorWith = (href) => {
+    const first = stylePickerUrl;
+    if (batchUrls?.length > 1) {
+      sessionStorage.setItem(BATCH_IMAGES_KEY, JSON.stringify(batchUrls));
+      router.push(`${href}&image=${encodeURIComponent(first)}&batch=1`);
+    } else {
+      router.push(`${href}&image=${encodeURIComponent(first)}`);
+    }
+  };
 
   // The preset rows below (Get started / Classics / Studio) skip the picker and
   // drop straight into the editor. Landing on /edit_a_photo with no ?image makes
@@ -260,7 +281,7 @@ export default function ProductPhotos() {
       return;
     }
     if (id === "batch") {
-      router.push("/product-studio/batch");
+      openAddImages(true);
       return;
     }
     if (id === "all") {
@@ -275,7 +296,7 @@ export default function ProductPhotos() {
       setOnDeviceToolId(id);
       return;
     }
-    openAddImages();
+    openAddImages(false);
   };
 
   // Mount-time URL handlers (both strip their params once handled):
@@ -414,13 +435,13 @@ export default function ProductPhotos() {
       {stylePickerUrl && (
         <StylePickerModal
           imageUrl={stylePickerUrl}
-          onClose={() => setStylePickerUrl(null)}
-          onPlainEditor={() =>
-            router.push(`/edit_a_photo?mode=start&image=${encodeURIComponent(stylePickerUrl)}`)
-          }
-          onPick={(item) =>
-            router.push(`${presetHref(item.id)}&image=${encodeURIComponent(stylePickerUrl)}`)
-          }
+          count={batchUrls?.length || 1}
+          onClose={() => {
+            setStylePickerUrl(null);
+            setBatchUrls(null);
+          }}
+          onPlainEditor={() => openEditorWith("/edit_a_photo?mode=start")}
+          onPick={(item) => openEditorWith(presetHref(item.id))}
         />
       )}
       {customSizeOpen && (
@@ -437,18 +458,22 @@ export default function ProductPhotos() {
         isOpen={addImagesOpen}
         onClose={() => setAddImagesOpen(false)}
         onCancel={() => setAddImagesOpen(false)}
-        maxSelectable={1}
+        // Batch picks several photos; Edit product photo picks one.
+        maxSelectable={batchPick ? 5 : 1}
         initialTab="library"
         // Opens on My Library, but seed Search too so switching tabs shows
         // product photography rather than the generic brand fallback.
         defaultSearchQuery={stockQueryForTool("start")}
         onApply={(images) => {
           setAddImagesOpen(false);
-          const first = images?.[0];
-          const url = first?.large || first?.src;
-          if (!url) return;
-          // Photoroom's Start from a photo: every style, with this photo in it.
-          setStylePickerUrl(url);
+          const urls = (images || [])
+            .map((img) => img?.large || img?.src)
+            .filter(Boolean);
+          if (!urls.length) return;
+          setBatchUrls(batchPick ? urls : null);
+          // Photoroom's Start from a photo: every style, with this photo in it
+          // (the first one, for Batch — the style chosen goes on all of them).
+          setStylePickerUrl(urls[0]);
         }}
         comingSoonTabs={[
           { id: "shopify", label: "Shopify products", icon: ShoppingBag },

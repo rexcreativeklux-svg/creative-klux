@@ -31,6 +31,10 @@ export function appRoute(link, event) {
     const panel = q.get("panel");
     return panel ? `/?panel=${encodeURIComponent(panel)}` : "/";
   }
+  // The server calls them /smartlinks/{id}; this app's route is /smart-links/{id}.
+  // The query (?tab=customers) is kept — the editor opens that tab.
+  const smartlink = /^\/smart-?links(?:\/(.+))?$/.exec(path);
+  if (smartlink) return `/smart-links${smartlink[1] ? `/${smartlink[1]}` : ""}${url.search}`;
   if (path === "/smart-inbox") {
     const id = q.get("conversation") || q.get("c");
     return id ? `/smart-inbox?c=${encodeURIComponent(id)}` : "/smart-inbox";
@@ -46,6 +50,9 @@ export function appRoute(link, event) {
 export function eventCategory(event = "") {
   if (event === "inbox_needs_you" || event.startsWith("inbox")) return "inbox";
   if (event.startsWith("copilot")) return "copilot";
+  // Not one of the server's `category` filters — only used for the icon and
+  // the Notification settings section.
+  if (event.startsWith("smartlink")) return "smartlinks";
   if (event.startsWith("post")) return "posts";
   if (event.startsWith("ad")) return "ads";
   return "other";

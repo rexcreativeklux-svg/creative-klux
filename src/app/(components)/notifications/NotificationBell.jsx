@@ -23,6 +23,7 @@ import {
   Clock,
   Image as ImageIcon,
   Info,
+  Link2,
   Loader2,
   Megaphone,
   MessageCircle,
@@ -76,6 +77,8 @@ function look(n) {
       return { cls: "bg-[#fff1e7] text-[#c2410c]", Icon: MessageCircle };
     case "copilot":
       return { cls: "bg-[#efe9ff] text-[#6d28d9]", Icon: Sparkles };
+    case "smartlinks":
+      return { cls: "bg-[#eef4fe] text-[#1c64d6]", Icon: Link2 };
     default:
       return { cls: "bg-gray-100 text-gray-600", Icon: Bell };
   }

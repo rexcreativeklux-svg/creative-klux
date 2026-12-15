@@ -60,3 +60,63 @@ export const restoreLink = (id, { brandId } = {}) =>
   call("post", `/${id}/restore`, { brandId }, "Couldn't restore the SmartLink");
 export const fetchLinkAnalytics = (id, { brandId } = {}) =>
   call("get", `/${id}/analytics`, { brandId }, "Couldn't load this SmartLink's numbers");
+
+/*
+ * Customers — email sign-ups and conversions ("SmartLinks — sign-ups,
+ * customers & counting fix", Dec 15 2026).
+ *
+ *   GET /smart-links/{id}/customers   one SmartLink's, newest first
+ *   GET /smart-links/customers        every SmartLink of the brand
+ *     ?q= (email contains) &per_page=1–200 (50) &page= &format=csv
+ *   → {customers[{id, email, type, value, source, block,
+ *                 smart_link{id,title,slug}, created_at}], total, page, last_page}
+ *
+ * ⚠️ The doc puts these under /api/creativeklux-userend/smart-links — that
+ * answers "Endpoint not found". They live with the other SmartLink routes at
+ * /api/smart-links (probed 2026-12-15).
+ */
+
+const customersPath = (id) => (id ? `/${id}/customers` : "/customers");
+
+/** @param {string|number|null} id  A SmartLink, or null for the whole brand. */
+export const fetchCustomers = (id, { q, page = 1, perPage = 50 } = {}, { brandId } = {}) =>
+  call(
+    "get",
+    customersPath(id),
+    { brandId, params: { page, per_page: perPage, ...(q ? { q } : {}) } },
+    "Couldn't load your customers",
+  );
+
+/**
+ * The CSV, fetched with the auth header and saved as a file — opening the URL
+ * in a tab would arrive without the token.
+ */
+export async function downloadCustomersCsv(id, { q } = {}, { brandId } = {}) {
+  try {
+    const res = await api.get(`${BASE}${customersPath(id)}`, {
+      params: { format: "csv", ...(q ? { q } : {}) },
+      headers: brandId ? { "X-Brand-Id": String(brandId) } : {},
+      responseType: "blob",
+    });
+    const named = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(res.headers?.["content-disposition"] || "")?.[1];
+    const name = named ? decodeURIComponent(named) : `customers${id ? `-${id}` : ""}.csv`;
+    const url = URL.createObjectURL(res.data);
+    const a = Object.assign(document.createElement("a"), { href: url, download: name });
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    return name;
+  } catch (error) {
+    // An error body arrives as a Blob too — read it so the server's words show.
+    const data = error?.response?.data;
+    if (data instanceof Blob) {
+      try {
+        error.response.data = JSON.parse(await data.text());
+      } catch {
+        /* not JSON — keep the status fallback */
+      }
+    }
+    throw smartError(error, "Couldn't download the CSV");
+  }
+}

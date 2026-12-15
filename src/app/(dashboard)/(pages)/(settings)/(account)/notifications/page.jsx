@@ -20,6 +20,7 @@ import {
   AlertCircle,
   Bell,
   Image as ImageIcon,
+  Link2,
   Loader2,
   Mail,
   Megaphone,
@@ -43,6 +44,7 @@ const GROUPS = [
   { id: "ads", title: "Ads", Icon: Megaphone, cls: "bg-[#e9f8ef] text-[#15803d]" },
   { id: "inbox", title: "Smart Inbox", Icon: MessageCircle, cls: "bg-[#fff1e7] text-[#c2410c]" },
   { id: "copilot", title: "Copilot", Icon: Sparkles, cls: "bg-[#efe9ff] text-[#6d28d9]" },
+  { id: "smartlinks", title: "SmartLinks", Icon: Link2, cls: "bg-[#eef4fe] text-[#1c64d6]" },
   { id: "other", title: "Other", Icon: MoreHorizontal, cls: "bg-gray-100 text-gray-600" },
 ];
 
@@ -61,6 +63,7 @@ const HINT = {
   ad_deleted: "A campaign was deleted or archived.",
   inbox_needs_you: "A message or comment your copilot could not answer.",
   copilot_action: "Emails it sent and things it deleted for you.",
+  smartlink_signup: "Someone left their email on one of your SmartLinks.",
 };
 
 function Switch({ checked, disabled, onChange, label, busy }) {

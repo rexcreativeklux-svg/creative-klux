@@ -7,7 +7,7 @@ export const BT = {
   button: { name: "Button", g: "↗", color: "#0a7a48", tint: "#edf8f2", ring: "#cdeedc", desc: "Website, WhatsApp, booking, email or call" },
   booking: { name: "Booking", g: "◷", color: "#6d28d9", tint: "#f4effe", ring: "#e2d6fb", desc: "A service with price and a book button" },
   creative: { name: "Creative", g: "▣", color: "#e8590c", tint: "#fff4ed", ring: "#fde2cf", desc: "A design from your Creative Studio" },
-  form: { name: "Email sign-up", g: "✉", color: "#1c64d6", tint: "#eef4fe", ring: "#d1e0fb", desc: "Collect emails, send them to Smart Inbox" },
+  form: { name: "Email sign-up", g: "✉", color: "#1c64d6", tint: "#eef4fe", ring: "#d1e0fb", desc: "Collect emails — they show in Customers" },
   video: { name: "Video", g: "▶", color: "#e62117", tint: "#fdeeee", ring: "#f6c9cb", desc: "A YouTube, TikTok or Reel video" },
   text: { name: "Text", g: "T", color: "#4a4f5c", tint: "#f4f5f7", ring: "#e3e5ea", desc: "A short paragraph" },
   socials: { name: "Social icons", g: "@", color: "#c13584", tint: "#fdf0f5", ring: "#f8d4e3", desc: "Icons that open your profiles" },

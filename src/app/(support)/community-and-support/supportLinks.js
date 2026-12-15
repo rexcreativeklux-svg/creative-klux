@@ -27,6 +27,8 @@ import {
 export const SUPPORT_LINKS = {
   /** The written guides — see (support)/documentation. */
   documentation: "/documentation",
+  /** The API reference (Swagger) on the backend — always opens in a new tab. */
+  apiDocs: "https://api.creativeklux.com/docs",
   /** TODO: the Creative Klux community (Facebook group or similar). */
   communityForum: "",
   /** The support address the Terms of Service already give users. */

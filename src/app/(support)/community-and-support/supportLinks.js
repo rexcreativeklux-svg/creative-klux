@@ -68,7 +68,7 @@ export const SUPPORT_CARDS = [
     title: "Documentation",
     sample: "How do I set up a brand kit before I start designing?",
     description:
-      "Step-by-step guides for every studio — Creative, Product and Magic Studio, Social, Ads and Ad Intelligence.",
+      "Step-by-step guides for every studio — Creative, Product and Magic Studio, Social Content, Ad Campaigns and Ad Intelligence.",
     href: SUPPORT_LINKS.documentation,
   },
   {

@@ -182,7 +182,7 @@ export const FINDING_YOUR_WAY = {
         ["Make", "**Creative Studio**", "Ads, social posts and designs. See [Creative Studio](/documentation/studios/creative-studio)."],
         ["Make", "**Product Studio**", "Product photos, posters and videos. See [Product Studio](/documentation/studios/product-studio)."],
         ["Make", "**Magic Studio**", "One AI tool at a time. See [Magic Studio](/documentation/studios/magic-studio)."],
-        ["Publish", "**Social** and **Ads**", "Post to social and run ads on your connected accounts."],
+        ["Publish", "**Social Content** and **Ad Campaigns**", "Post to social and run ads on your connected accounts."],
         ["Publish", "**Smart Inbox**", "Messages and comments in one place. The red badge counts those waiting for you."],
         ["Publish", "**SmartLinks**", "Your link pages."],
         ["Measure", "**Ad Intelligence**", "Analyse, score and compare ads, and Ads Autopilot."],

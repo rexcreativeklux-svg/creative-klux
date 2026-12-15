@@ -29,7 +29,7 @@ export const FAQ_ITEMS = [
     key: "connections",
     question: "How do I connect my social and ad accounts?",
     answer:
-      "Open Connections under Set Up in the sidebar and connect each platform. The number beside Connections shows how many accounts are linked. Once connected, they appear in Social, Ads and Ad Intelligence.",
+      "Open Connections under Set Up in the sidebar and connect each platform. The number beside Connections shows how many accounts are linked. Once connected, they appear in Social Content, Ad Campaigns and Ad Intelligence.",
   },
   {
     key: "versions",

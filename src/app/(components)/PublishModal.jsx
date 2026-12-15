@@ -896,7 +896,7 @@ export default function PublishModal({
             logo_url: activeBrand?.logo || undefined,
           });
           successMessage = `Ad created${
-            ad.status === "ACTIVE" ? " and live" : " — paused, resume it from Ads"
+            ad.status === "ACTIVE" ? " and live" : " — paused, resume it from Ad Campaigns"
           }${ad.currency ? ` (budget in ${ad.currency})` : ""}.`;
         } else if (selected === "pinterest") {
           // A pin is an image on a board. Pinterest fetches the public image URL itself.

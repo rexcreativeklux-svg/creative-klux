@@ -27,6 +27,8 @@ import {
 export const SUPPORT_LINKS = {
   /** The written guides — see (support)/documentation. */
   documentation: "/documentation",
+  /** The API reference (Swagger) on the backend — always opens in a new tab. */
+  apiDocs: "https://api.creativeklux.com/docs",
   /** TODO: the Creative Klux community (Facebook group or similar). */
   communityForum: "",
   /** The support address the Terms of Service already give users. */
@@ -66,7 +68,7 @@ export const SUPPORT_CARDS = [
     title: "Documentation",
     sample: "How do I set up a brand kit before I start designing?",
     description:
-      "Step-by-step guides for every studio — Creative, Product and Magic Studio, Social, Ads and Ad Intelligence.",
+      "Step-by-step guides for every studio — Creative, Product and Magic Studio, Social Content, Ad Campaigns and Ad Intelligence.",
     href: SUPPORT_LINKS.documentation,
   },
   {

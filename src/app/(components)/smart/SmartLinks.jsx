@@ -8,7 +8,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Copy, Eye, EyeOff, Globe, Link2, MoreHorizontal, Pencil, Plus, QrCode, Search, Smartphone, Trash2 } from "lucide-react";
+import { Copy, Eye, EyeOff, Globe, Link2, MoreHorizontal, Pencil, Plus, QrCode, Search, Smartphone, Trash2, Users } from "lucide-react";
 import KluxLoader from "@/app/(components)/KluxLoader";
 import { useAuth } from "@/context/AuthContext";
 import {
@@ -20,7 +20,8 @@ import {
   restoreLink,
   unpublishLink,
 } from "@/(lib)/smartLinksApi";
-import { Confirm, Kpi, Menu, agoLong, amount, fmtNum, notifySmartChanged } from "./shared";
+import { Confirm, Kpi, Menu, Modal, agoLong, amount, fmtNum, notifySmartChanged } from "./shared";
+import Customers from "./Customers";
 import { shortUrl } from "./linkBlocks";
 import { MiniPhone } from "./PhonePreview";
 import { NewLinkModal, PreviewModal, QrModal, Sources, VisitsChart, copyText } from "./LinkParts";
@@ -133,7 +134,10 @@ export default function SmartLinks() {
           <p className="sub">One link for every bio, flyer and QR code. It sends people to book,<br />buy or message you, and shows which button brings customers.</p>
         </div>
         {!noneAtAll && (
-          <div className="row wrap"><button className="btn btn-primary" onClick={() => setModal({ type: "new" })}><Plus size={14} />New SmartLink</button></div>
+          <div className="row wrap">
+            <button className="btn" onClick={() => setModal({ type: "customers" })}><Users size={14} />All customers</button>
+            <button className="btn btn-primary" onClick={() => setModal({ type: "new" })}><Plus size={14} />New SmartLink</button>
+          </div>
         )}
       </div>
 
@@ -243,6 +247,11 @@ export default function SmartLinks() {
       )}
 
       {modal?.type === "new" && <NewLinkModal brandId={activeBrandId} brandName={activeBrand?.name} sampleLink={data.links[0]} onClose={() => setModal(null)} />}
+      {modal?.type === "customers" && (
+        <Modal title="All customers" sub="Email sign-ups and conversions from every SmartLink" wide onClose={() => setModal(null)}>
+          <Customers linkId={null} brand={brand} />
+        </Modal>
+      )}
       {modal?.type === "qr" && <QrModal link={modal.link} onClose={() => setModal(null)} />}
       {modal?.type === "preview" && <PreviewModal link={modal.link} onClose={() => setModal(null)} />}
       {modal?.type === "delete" && (

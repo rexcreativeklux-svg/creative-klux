@@ -1,41 +1,54 @@
 "use client";
 
 /**
- * Developer — the API reference for driving this copilot from your own code:
- * key, base URL, and a request you can paste into a terminal.
+ * Developer — driving this copilot from your own code.
  *
- * ⚠️ NO KEY IS FABRICATED. Everything else in this feature is a content mock,
- * and that is harmless; a string in a field labelled "Your API key" is not —
- * it looks exactly like a secret, so it gets pasted into a repo and treated as
- * one, and the first thing anyone learns is that their integration 401s. The
- * field shows a masked placeholder in the real key's shape and the buttons say
- * what they are waiting for. When the backend mints keys, `apiKey` becomes the
- * response and the same three controls light up.
+ * Keys come from `GET /api-keys` (the brand's keys), filtered to the ones made
+ * for this copilot (`copilot_id`). Create makes one for this copilot with the
+ * same copy-once modal as Settings › API keys; revoking and the full list live
+ * there.
  *
- * The base URL and the example ARE real — they name the endpoint this copilot
- * will answer on, which is the thing an integrator actually needs to read
- * before it ships, and neither can mislead anyone into thinking they hold a
- * credential.
+ * The base URL and example are the external API's (`servers` and `POST /ask`
+ * in https://api.creativeklux.com/docs/openapi.json): a key answers as the
+ * copilot it was made for, so the request names no copilot.
  */
 
-import { Copy, ExternalLink, RefreshCw } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import { Copy, ExternalLink, KeyRound, Plus } from "lucide-react";
 import { toast } from "sonner";
-import { notifyPending } from "../../../_data/copilots";
+import { useAuth } from "@/context/AuthContext";
+import { API_DOCS_URL, EXTERNAL_API_BASE, fetchApiKeys } from "@/(lib)/developerApi";
+import CreateKeyModal from "@/app/(dashboard)/(pages)/(settings)/(account)/_developer/CreateKeyModal";
+import { ago } from "@/app/(dashboard)/(pages)/(settings)/(account)/_developer/ui";
 import { Section, GhostButton } from "./settingsUi";
 
-/** Where the Copilot API will live, alongside the app's existing userend API. */
-const API_BASE = "https://api.creativeklux.com/api/creativeklux-userend";
-
-/** The shape a key will take, masked. Not a key — it has no entropy in it. */
-const MASKED_KEY = "ck_live_••••••••••••••••••••••••";
-
 export default function DeveloperPanel({ copilot }) {
-  const baseUrl = `${API_BASE}/copilots/${copilot.id}`;
+  const { activeBrandId, token } = useAuth();
+  const [keys, setKeys] = useState(null);
+  const [error, setError] = useState(null);
+  const [creating, setCreating] = useState(false);
 
-  const example = `curl ${baseUrl}/messages \\
+  const load = useCallback(
+    () =>
+      fetchApiKeys({ brandId: activeBrandId })
+        .then((r) => {
+          setError(null);
+          const all = Array.isArray(r?.keys) ? r.keys : [];
+          setKeys(all.filter((k) => String(k.copilot_id) === String(copilot.id)));
+        })
+        .catch((err) => setError(err.message)),
+    [activeBrandId, copilot.id],
+  );
+
+  useEffect(() => {
+    if (token) load();
+  }, [token, load]);
+
+  const example = `curl ${EXTERNAL_API_BASE}/ask \\
   -H "Authorization: Bearer $CREATIVE_KLUX_API_KEY" \\
   -H "Content-Type: application/json" \\
-  -d '{"message": "${copilot.description}"}'`;
+  -d '{"message": "${(copilot.description || "What can you do?").replace(/'/g, "")}"}'`;
 
   const copy = async (value, what) => {
     try {
@@ -48,53 +61,49 @@ export default function DeveloperPanel({ copilot }) {
 
   return (
     <div className="flex flex-col gap-6">
-      <Section
-        title="API reference"
-        description="Connect this copilot to your own code or product."
-      >
-        {/* ── Key ──────────────────────────────────────────── */}
+      <Section title="API reference" description="Connect this copilot to your own code or product.">
+        {/* ── Keys ─────────────────────────────────────────── */}
         <div>
-          <p className="mb-1.5 text-[12px] font-medium text-gray-500">
-            Your API key
-          </p>
-          <div className="flex flex-wrap items-center gap-2">
-            <p className="min-w-0 flex-1 truncate rounded-xl border border-gray-200 bg-gray-50 px-4 py-2.5 font-mono text-[12.5px] text-gray-400">
-              {MASKED_KEY}
-            </p>
-            <GhostButton
-              onClick={() => notifyPending("API keys")}
-              className="px-3 py-2.5"
-            >
-              <Copy className="h-4 w-4" />
-              Copy
-            </GhostButton>
-            <GhostButton
-              onClick={() => notifyPending("API keys")}
-              className="px-3 py-2.5"
-            >
-              <RefreshCw className="h-4 w-4" />
-              Regenerate
-            </GhostButton>
+          <div className="mb-1.5 flex items-center gap-2">
+            <p className="flex-1 text-[12px] font-medium text-gray-500">API keys for this copilot</p>
+            <Link href="/api-keys" className="text-[12px] font-medium text-gray-500 underline underline-offset-2 hover:text-gray-900">
+              Manage all keys
+            </Link>
           </div>
-          <p className="mt-1.5 text-[11px] leading-snug text-gray-400">
-            Keys are minted by the Copilot backend and shown once. Nothing is
-            issued yet, so this one is a placeholder.
-          </p>
+
+          {error && <p className="mb-2 text-[12.5px] text-red-600">{error}</p>}
+          {!keys && !error && <p className="text-[12.5px] text-gray-400">Loading keys…</p>}
+
+          {keys && keys.length > 0 && (
+            <ul className="mb-2 flex flex-col divide-y divide-gray-100 rounded-xl border border-gray-200">
+              {keys.map((k) => (
+                <li key={k.id} className="flex items-center gap-3 px-4 py-2.5">
+                  <KeyRound className="h-4 w-4 shrink-0 text-gray-400" />
+                  <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-gray-900">{k.name}</span>
+                  <span className="font-mono text-[12px] text-gray-500">{k.key_prefix}</span>
+                  <span className="hidden text-[12px] text-gray-400 sm:inline">{ago(k.last_used_at)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+          {keys && keys.length === 0 && (
+            <p className="mb-2 text-[12.5px] text-gray-500">No keys for this copilot yet.</p>
+          )}
+
+          <GhostButton onClick={() => setCreating(true)} className="px-3 py-2.5">
+            <Plus className="h-4 w-4" />
+            Create key
+          </GhostButton>
         </div>
 
         {/* ── Base URL ─────────────────────────────────────── */}
         <div>
-          <p className="mb-1.5 text-[12px] font-medium text-gray-500">
-            Base URL
-          </p>
+          <p className="mb-1.5 text-[12px] font-medium text-gray-500">Base URL</p>
           <div className="flex items-center gap-2">
             <p className="min-w-0 flex-1 truncate rounded-xl border border-gray-200 bg-gray-50 px-4 py-2.5 font-mono text-[12.5px] text-gray-700">
-              {baseUrl}
+              {EXTERNAL_API_BASE}
             </p>
-            <GhostButton
-              onClick={() => copy(baseUrl, "Base URL")}
-              className="px-3 py-2.5"
-            >
+            <GhostButton onClick={() => copy(EXTERNAL_API_BASE, "Base URL")} className="px-3 py-2.5">
               <Copy className="h-4 w-4" />
               Copy
             </GhostButton>
@@ -103,9 +112,7 @@ export default function DeveloperPanel({ copilot }) {
 
         {/* ── Example ──────────────────────────────────────── */}
         <div>
-          <p className="mb-1.5 text-[12px] font-medium text-gray-500">
-            Quick example
-          </p>
+          <p className="mb-1.5 text-[12px] font-medium text-gray-500">Quick example</p>
           {/* Scrolls in both directions rather than wrapping: a wrapped curl
               line pasted into a terminal is a broken curl line. */}
           <div className="relative rounded-xl border border-gray-200 bg-gray-50">
@@ -123,17 +130,25 @@ export default function DeveloperPanel({ copilot }) {
           </div>
         </div>
 
-        {/* Docs have no home yet — this says so rather than linking somewhere
-            that is not the reference it promises. */}
-        <button
-          type="button"
-          onClick={() => notifyPending("The API documentation")}
+        <a
+          href={API_DOCS_URL}
+          target="_blank"
+          rel="noopener noreferrer"
           className="flex items-center gap-1.5 self-start text-[13px] font-medium text-gray-900 underline underline-offset-2 transition-colors hover:text-gray-500 cursor-pointer"
         >
           View full API documentation
           <ExternalLink className="h-3.5 w-3.5" />
-        </button>
+        </a>
       </Section>
+
+      <CreateKeyModal
+        open={creating}
+        brandId={activeBrandId}
+        copilots={[]}
+        fixedCopilot={String(copilot.id)}
+        onCreated={(key) => key && setKeys((list) => [key, ...(list ?? [])])}
+        onClose={() => setCreating(false)}
+      />
     </div>
   );
 }

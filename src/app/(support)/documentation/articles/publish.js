@@ -75,12 +75,12 @@ export const CONNECTIONS = {
 
 export const SOCIAL = {
   slug: "publish/social",
-  title: "Social",
+  title: "Social Content",
   description: "See how each social account is doing, publish posts, and edit or delete them.",
   blocks: [
     {
       type: "p",
-      text: "**Social** in the sidebar shows your connected social accounts in the **Accounts** panel on the left. Pick one to see its posts and how they are doing. **+ More connections** adds another account.",
+      text: "**Social Content** in the sidebar shows your connected social accounts in the **Accounts** panel on the left. Pick one to see its posts and how they are doing. **+ More connections** adds another account.",
     },
     { type: "h2", text: "The tabs" },
     {
@@ -134,12 +134,12 @@ export const SOCIAL = {
 
 export const ADS = {
   slug: "publish/ads",
-  title: "Ads",
+  title: "Ad Campaigns",
   description: "See your ad campaigns across networks, create new ones, and pause or edit them.",
   blocks: [
     {
       type: "p",
-      text: "**Ads** in the sidebar lists your connected ad accounts — Meta Ads, Google Ads, TikTok Ads, Snapchat Ads and Pinterest Ads — in the **Accounts** panel. Pick one to see its campaigns.",
+      text: "**Ad Campaigns** in the sidebar lists your connected ad accounts — Meta Ads, Google Ads, TikTok Ads, Snapchat Ads and Pinterest Ads — in the **Accounts** panel. Pick one to see its campaigns.",
     },
     { type: "h2", text: "Campaigns" },
     {

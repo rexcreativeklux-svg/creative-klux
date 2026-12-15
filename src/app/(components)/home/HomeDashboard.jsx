@@ -886,7 +886,7 @@ export default function HomeDashboard() {
                     const [pc, label] = campaignPill(c.status);
                     const href = `/ads-content?platform=${encodeURIComponent(c.platform)}&campaign=${encodeURIComponent(c.id)}`;
                     return (
-                      <tr key={c.id} className="open-row" title={`Open in Ads · ${networkName(c.platform)}`} onClick={() => router.push(href)}>
+                      <tr key={c.id} className="open-row" title={`Open in Ad Campaigns ·${networkName(c.platform)}`} onClick={() => router.push(href)}>
                         <td style={{ paddingLeft: 14, fontWeight: 600, maxWidth: 260 }}>
                           {/* The row opens on click; this link is the keyboard way in. */}
                           <Link href={href} className="row" style={{ color: "inherit" }} onClick={(e) => e.stopPropagation()}>
@@ -1009,7 +1009,7 @@ export default function HomeDashboard() {
                 key={p.id}
                 href={`/social-content?platform=${encodeURIComponent(p.platform)}&post=${encodeURIComponent(p.id)}`}
                 className="card post open-link"
-                title={`Open in Social · ${networkName(p.platform)}`}
+                title={`Open in Social Content ·${networkName(p.platform)}`}
               >
                 <div className="stack" style={{ padding: "10px 12px" }}>
                   <span className="tiny">{[shortDate(p.date), networkName(p.platform)].filter(Boolean).join(" · ")}</span>

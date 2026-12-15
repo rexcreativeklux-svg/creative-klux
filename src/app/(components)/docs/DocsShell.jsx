@@ -26,8 +26,9 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowUpRight, LifeBuoy, Menu, Search, X } from "lucide-react";
+import { ArrowUpRight, Code2, LifeBuoy, Menu, Search, X } from "lucide-react";
 import { DOC_SECTIONS } from "@/app/(support)/documentation/docsNav";
+import { SUPPORT_LINKS } from "@/app/(support)/community-and-support/supportLinks";
 import DocsSidebar from "./DocsSidebar";
 import DocsSearchDialog from "./DocsSearchDialog";
 import DocsToc from "./DocsToc";
@@ -105,6 +106,15 @@ export default function DocsShell({
           </button>
 
           <div className="ml-auto hidden items-center gap-2 sm:flex">
+            <a
+              href={SUPPORT_LINKS.apiDocs}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium text-gray-500 transition-colors hover:text-gray-900"
+            >
+              <Code2 className="h-4 w-4" />
+              API Reference
+            </a>
             <Link
               href="/community-and-support"
               className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium text-gray-500 transition-colors hover:text-gray-900"

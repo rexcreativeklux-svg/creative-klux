@@ -51,7 +51,7 @@ export const CATEGORY_SURFACES = {
     blurb: "Draft posts, size them per platform, and load them into your calendar.",
   },
   Ads: {
-    name: "Ads Content",
+    name: "Ad Campaigns",
     Icon: Megaphone,
     iconBg: "#f97316",
     blurb: "Build ad sets, variants and headlines, and stage them ready to run.",

@@ -263,11 +263,11 @@ export function VisitsChart({ daily = [] }) {
   );
 }
 
-const SOURCE_NAMES = {
+export const SOURCE_NAMES = {
   instagram: "Instagram bio", tiktok: "TikTok bio", facebook: "Facebook", qr: "Flyer QR code", linkedin: "LinkedIn",
   x: "X", youtube: "YouTube", whatsapp: "WhatsApp", email: "Email", direct: "Direct", other: "Other",
 };
-const SOURCE_STYLE = { qr: ["#0d0f14", "QR"], direct: ["#9aa0ad", "↗"], other: ["#9aa0ad", "•"], email: ["#4a4f5c", "@"] };
+export const SOURCE_STYLE = { qr: ["#0d0f14", "QR"], direct: ["#9aa0ad", "↗"], other: ["#9aa0ad", "•"], email: ["#4a4f5c", "@"] };
 
 /** Where visitors come from, as the API sends it. */
 export function Sources({ sources = [] }) {

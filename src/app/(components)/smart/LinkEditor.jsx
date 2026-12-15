@@ -1,11 +1,11 @@
 "use client";
 
 // SmartLink editor — the prototype's pageEditor: Blocks / Design / Settings /
-// Analytics tabs, a live phone preview, Save (PUT /smart-links/{id}), Publish,
+// Analytics / Customers tabs (?tab= opens one), a live phone preview, Save (PUT /smart-links/{id}), Publish,
 // Unpublish, Duplicate, Discard changes and Delete with Undo.
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import {
   ArrowDown,
@@ -26,6 +26,7 @@ import {
   Save,
   Trash2,
   Undo2,
+  Users,
   Globe,
   AlertTriangle,
 } from "lucide-react";
@@ -45,11 +46,13 @@ import {
 import { CH, Confirm, Kpi, Menu, Modal, amount, fmtNum, isHex, notifySmartChanged } from "./shared";
 import { BT, LINK_TYPES, SOCIAL_KEYS, THEMES, blockMeta, blockTitle, copyBlock, newBlock, shortUrl, urlHint } from "./linkBlocks";
 import { PhonePreview } from "./PhonePreview";
+import Customers from "./Customers";
 import { PreviewModal, QrModal, Sources, VisitsChart, copyText, prefixFrom, useSlugCheck } from "./LinkParts";
 import "@/app/(components)/home/homeDashboard.css";
 import "./smart.css";
 
 const EDITABLE = ["title", "slug", "design", "settings", "blocks"];
+const TABS = [["blocks", "Blocks", LayoutGrid], ["design", "Design", Palette], ["settings", "Settings", null], ["analytics", "Analytics", BarChart3], ["customers", "Customers", Users]];
 const pickEditable = (l) => (l ? Object.fromEntries(EDITABLE.map((k) => [k, l[k]])) : null);
 
 export default function LinkEditor({ id }) {
@@ -61,7 +64,15 @@ export default function LinkEditor({ id }) {
   const [edit, setEdit] = useState(null); // working copy
   const [error, setError] = useState(null);
   const [selBlock, setSelBlock] = useState(null);
-  const [tab, setTab] = useState("blocks");
+  // ?tab=customers (the sign-up notification's link) opens that tab — also when
+  // the bell is clicked while this SmartLink is already open.
+  const tabParam = useSearchParams().get("tab");
+  const [tab, setTab] = useState(TABS.some(([k]) => k === tabParam) ? tabParam : "blocks");
+  const [lastTabParam, setLastTabParam] = useState(tabParam);
+  if (tabParam !== lastTabParam) {
+    setLastTabParam(tabParam);
+    if (TABS.some(([k]) => k === tabParam)) setTab(tabParam);
+  }
   const [busy, setBusy] = useState("");
   const [modal, setModal] = useState(null);
   const [dragId, setDragId] = useState(null);
@@ -204,6 +215,18 @@ export default function LinkEditor({ id }) {
     }
   };
 
+  /** Customers empty state: add an email sign-up block and show it. */
+  const addSignup = () => {
+    const nb = newBlock("form");
+    upd((x) => {
+      x.blocks.push(nb);
+      return x;
+    });
+    setSelBlock(nb.id);
+    setTab("blocks");
+    toast.success(`${BT.form.name} added. Save or publish to put it live.`);
+  };
+
   const leave = () => (dirty ? setModal({ type: "leave" }) : router.push("/smart-links"));
 
   if (error)
@@ -261,7 +284,7 @@ export default function LinkEditor({ id }) {
 
       <div className="row wrap between">
         <div className="seg" role="tablist" aria-label="Editor">
-          {[["blocks", "Blocks", LayoutGrid], ["design", "Design", Palette], ["settings", "Settings", null], ["analytics", "Analytics", BarChart3]].map(([k, n]) => (
+          {TABS.map(([k, n]) => (
             <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{n}</button>
           ))}
         </div>
@@ -438,6 +461,7 @@ export default function LinkEditor({ id }) {
         </div>
       )}
 
+      {tab === "customers" && <Customers linkId={id} brand={brand} onAddSignup={addSignup} />}
       {tab === "analytics" && <Analytics id={id} link={base} brand={brand} onPublish={() => publish(true)} />}
 
       {modal?.type === "preview" && <PreviewModal link={{ ...l, url: base.url, status: base.status }} onClose={() => setModal(null)} />}

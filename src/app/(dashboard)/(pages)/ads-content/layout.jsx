@@ -17,7 +17,7 @@ import {
 export default function AdsContentLayout({ children }) {
   return (
     <ContentSectionShell
-      title="Ads Content"
+      title="Ad Campaigns"
       kind="ads"
       navItems={[]}
       networks={AD_NETWORKS}

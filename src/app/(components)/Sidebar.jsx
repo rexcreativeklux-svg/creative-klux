@@ -305,14 +305,14 @@ const Sidebar = ({
     {
       id: "social-content",
       group: "publish",
-      label: "Social",
+      label: "Social Content",
       href: "/social-content",
       icon: Share2,
     },
     {
       id: "ads-content",
       group: "publish",
-      label: "Ads",
+      label: "Ad Campaigns",
       href: "/ads-content",
       icon: Megaphone,
     },

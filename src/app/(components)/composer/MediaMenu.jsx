@@ -438,16 +438,18 @@ export default function MediaMenu({ disabled = false, onFile, onPick, activeBran
         isOpen={!!picker}
         initialTab={picker || "library"}
         activeBrand={activeBrand}
-        maxSelectable={1}
+        // Several at once — the composer checks each network's own limit.
+        maxSelectable={10}
         onClose={() => setPicker(null)}
         onCancel={() => setPicker(null)}
-        onApply={(items, others = []) => {
-          const first = items?.[0] || (others[0] ? { src: others[0] } : null);
+        onApply={(items = [], others = []) => {
           setPicker(null);
-          const src = first?.src || first?.url;
-          if (!src) return;
-          const type = first.type === "video" || isVideoUrl(src) ? "video" : "image";
-          onPick({ type, url: src, previewUrl: src, name: first.filename || first.name });
+          for (const it of [...items, ...others.map((src) => (typeof src === "string" ? { src } : src))]) {
+            const src = it?.src || it?.url;
+            if (!src) continue;
+            const type = it.type === "video" || isVideoUrl(src) ? "video" : "image";
+            onPick({ type, url: src, previewUrl: src, name: it.filename || it.name });
+          }
         }}
       />
     </div>

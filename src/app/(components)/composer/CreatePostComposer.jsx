@@ -334,7 +334,7 @@ function ComposerScreen({
     setCustomText((prev) => ({ ...prev, [platform]: prev[platform] ?? text }));
   // The attached files, in posting order:
   // { id, type, url (once hosted), previewUrl?, name?, alt?, uploading? }.
-  // The first is what publishing sends (the API takes one — see MAX_MEDIA).
+  // Publishing sends them all; each network's limit is maxMediaFor().
   const [mediaList, setMediaList] = useState(() =>
     initialMedia ? [{ ...initialMedia, id: "initial" }] : [],
   );
@@ -497,13 +497,13 @@ function ComposerScreen({
 
   // ── Publish ──────────────────────────────────────────────────────────────
   const canPublish =
-    !publishing && !uploading && pending.length > 0 && problems.length === 0 && (!media || media.url);
+    !publishing && !uploading && pending.length > 0 && problems.length === 0 && mediaList.every((m) => m.url);
 
   const handlePublish = async () => {
     setPublishMenuOpen(false);
     if (!canPublish) return;
     setPublishing(true);
-    const hosted = media?.url ? { url: media.url, type: media.type } : null;
+    const hosted = mediaList.map((m) => ({ url: m.url, type: m.type }));
     const published = [];
     const failed = [];
 

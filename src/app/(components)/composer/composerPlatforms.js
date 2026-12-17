@@ -210,13 +210,32 @@ export const COMPOSER_PLATFORMS = {
   },
 };
 /**
- * How many images / videos one post can carry. 1 everywhere for now: the
- * publish API (POST creatives/publish) takes a single image_url or video_url,
- * so a second file couldn't go out. When the backend accepts several, give a
- * network its own `maxMedia` (Instagram/Facebook carousels take 10, X 4,
- * Pinterest 1) and send them all in publishComposedPost.
+ * How many images / videos one post can carry, per network — each network's
+ * own limit (Facebook / Instagram carousels 10, X 4, LinkedIn 20, Pinterest
+ * carousel pins 5). A post type can lower it (a Reel, Story or Short is one
+ * file). Networks not listed take one.
+ *
+ * ⚠️ The publish API (POST creatives/publish) still takes ONE file: checked
+ * 2026-12-17, `image_url` / `video_url` must each be a single URL and it has
+ * no list field (image_urls, media, images, carousel… are all ignored). Until
+ * it does, a post with several files is sent with the list in image_url /
+ * video_url and the backend's refusal is shown — see publishComposedPost.
  */
+const MAX_MEDIA_BY_NETWORK = {
+  facebook: 10,
+  instagram: 10,
+  twitter: 4,
+  linkedin: 20,
+  pinterest: 5,
+};
 export const MAX_MEDIA = 1;
+
+/** The most files a network (and its chosen post type) takes in one post. */
+export function maxMediaFor(platform, options) {
+  const type = postTypeOf(platform, options);
+  if (type?.vertical) return 1; // Reel, Story, Short: one file.
+  return MAX_MEDIA_BY_NETWORK[platform] ?? MAX_MEDIA;
+}
 
 /** The order networks appear in the picker. */
 export const COMPOSER_ORDER = [
@@ -296,9 +315,12 @@ export function validatePost({ text: shared, textFor, media, mediaCount = media 
     for (const f of rules.fields || [])
       if (f.required && !String(options[platform]?.[f.key] ?? "").trim())
         problems.push({ platform, message: `Choose a ${f.label.toLowerCase()} in ${rules.label} settings.` });
-    const max = rules.maxMedia ?? MAX_MEDIA;
+    const max = maxMediaFor(platform, options[platform]);
     if (mediaCount > max)
-      problems.push({ platform, message: `Max images or videos allowed ${max}.` });
+      problems.push({
+        platform,
+        message: `${prefix}${rules.label} takes up to ${max} ${max === 1 ? "image or video" : "images or videos"} — you have ${mediaCount}.`,
+      });
   }
   return problems;
 }
@@ -309,18 +331,29 @@ export function validatePost({ text: shared, textFor, media, mediaCount = media 
  * @param {string} platform
  * @param {object} post
  * @param {string} post.text
- * @param {{url: string, type: "image"|"video"}|null} post.media  already hosted
+ * @param {Array<{url: string, type: "image"|"video"}>|{url: string, type: string}|null} post.media
+ *   already hosted, in posting order — one file or several
  * @param {object} post.options  this network's extra fields (title, link, …)
  * @param {number|string} post.brandId
  * @returns {Promise<{message?: string}>} A message when the outcome isn't a plain "posted".
  */
 export async function publishComposedPost(platform, { text, media, options = {}, brandId }) {
   const caption = text.trim();
-  const mediaArgs = media
-    ? media.type === "video"
-      ? { video_url: media.url }
-      : { image_url: media.url }
-    : {};
+  const files = [].concat(media || []).filter((m) => m?.url);
+  const urlsOf = (type) => files.filter((m) => m.type === type).map((m) => m.url);
+  const images = urlsOf("image");
+  const videos = urlsOf("video");
+  // One file: the API's own fields, image_url or video_url.
+  // Several: the full list goes in those same fields, plus `media` with each
+  // file's type and order. The API takes one file today and refuses a list
+  // ("The image url field must be a valid URL.") — that refusal is what the
+  // user sees, rather than a post that silently drops every file but the first.
+  const one = (list) => (list.length > 1 ? list : list[0]);
+  const mediaArgs = {
+    ...(images.length ? { image_url: one(images) } : {}),
+    ...(videos.length ? { video_url: one(videos) } : {}),
+    ...(files.length > 1 ? { media: files.map(({ url, type }) => ({ url, type })) } : {}),
+  };
   const title = (max) => (options.title?.trim() || firstLine(caption)).slice(0, max);
   // post / reel / story (Facebook, Instagram) · video / short (YouTube).
   const post_type = postTypeOf(platform, options)?.id;

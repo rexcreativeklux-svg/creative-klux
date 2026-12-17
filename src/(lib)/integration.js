@@ -593,6 +593,7 @@ export async function publishToFacebook({
   post_type, // "post" | "reel" | "story"
   scheduled_publish_time, // unix seconds — not supported by the publishing API yet
   brand_id,
+  media, // [{ url, type }] when the post has several files
 }) {
   // The API has no "publish at" field, and sending one it ignores would post
   // immediately — the opposite of what was asked.
@@ -608,19 +609,22 @@ export async function publishToFacebook({
     video_url,
     link,
     ...(post_type ? { post_type } : {}),
+    ...(media ? { media } : {}),
   });
 }
 
 /**
  * Publish to Instagram Business account. `post_type`: "post" | "reel" | "story".
+ * `media` ([{ url, type }]) carries every file of a carousel.
  */
-export async function publishToInstagram({ image_url, video_url, caption, post_type, brand_id }) {
+export async function publishToInstagram({ image_url, video_url, caption, post_type, brand_id, media }) {
   return publishToPlatform("instagram", {
     brand_id,
     text: caption,
     image_url,
     video_url,
     ...(post_type ? { post_type } : {}),
+    ...(media ? { media } : {}),
   });
 }
 

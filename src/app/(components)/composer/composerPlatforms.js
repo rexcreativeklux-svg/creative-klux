@@ -230,10 +230,13 @@ const MAX_MEDIA_BY_NETWORK = {
 };
 export const MAX_MEDIA = 1;
 
-/** The most files a network (and its chosen post type) takes in one post. */
-export function maxMediaFor(platform, options) {
-  const type = postTypeOf(platform, options);
-  if (type?.vertical) return 1; // Reel, Story, Short: one file.
+/**
+ * The most files a network takes in one post — of the given type, else of
+ * every chosen type (the strictest: a Story among them means one file).
+ */
+export function maxMediaFor(platform, options, type) {
+  const types = type ? [type] : postTypesOf(platform, options);
+  if (types.some((t) => t?.vertical)) return 1; // Reel, Story, Short: one file.
   return MAX_MEDIA_BY_NETWORK[platform] ?? MAX_MEDIA;
 }
 
@@ -253,8 +256,32 @@ export const isComposable = (platform) =>
   !!COMPOSER_PLATFORMS[platform] && COMPOSER_PLATFORMS[platform].enabled !== false;
 
 /**
- * The post type chosen for a network — kept in its options as `post_type` —
- * or its first (default) type. Null for a network with no types.
+ * Every post type chosen for a network, in the network's own order. Unlike
+ * Metricool (one type per network), several can be chosen — a Post and a
+ * Story of the same thing — and each is published on its own. Kept in the
+ * network's options as `post_types`; an older single `post_type` still
+ * counts. The first (default) type when nothing is chosen; [] for a network
+ * with no types.
+ *
+ * @param {string} platform
+ * @param {object} [options] That network's options.
+ * @returns {object[]} Some of COMPOSER_PLATFORMS[platform].types.
+ */
+export function postTypesOf(platform, options) {
+  const types = COMPOSER_PLATFORMS[platform]?.types;
+  if (!types?.length) return [];
+  const ids = Array.isArray(options?.post_types) && options.post_types.length
+    ? options.post_types
+    : options?.post_type
+      ? [options.post_type]
+      : [];
+  const chosen = types.filter((t) => ids.includes(t.id));
+  return chosen.length ? chosen : [types[0]];
+}
+
+/**
+ * ONE post type: the `post_type` a single publish carries, else the first
+ * chosen. Null for a network with no types.
  *
  * @param {string} platform
  * @param {object} [options] That network's options.
@@ -263,7 +290,7 @@ export const isComposable = (platform) =>
 export function postTypeOf(platform, options) {
   const types = COMPOSER_PLATFORMS[platform]?.types;
   if (!types?.length) return null;
-  return types.find((t) => t.id === options?.post_type) || types[0];
+  return types.find((t) => t.id === options?.post_type) || postTypesOf(platform, options)[0];
 }
 
 /** The first line of the text — the default title wherever a network has one. */
@@ -278,7 +305,14 @@ export const firstLine = (text = "") => text.trim().split("\n")[0]?.trim() || ""
  *   when it has been edited separately; defaults to the shared text.
  * @param {{type: "image"|"video"}|null} post.media
  * @param {string[]} post.platforms
- * @returns {Array<{platform: string, message: string}>}
+ * @returns {Array<{platform: string, message: string, action?: string}>}
+ *   `action` is what fixes it — the composer puts a button on the line, as
+ *   Metricool does ("Add media", "Go to setting"):
+ *     "text"      write in the editor
+ *     "media"     add an image or video
+ *     "video"     add a video
+ *     "settings"  open that network's settings
+ *     "manage"    remove files (too many for the network)
  */
 export function validatePost({ text: shared, textFor, media, mediaCount = media ? 1 : 0, platforms, options = {} }) {
   const problems = [];
@@ -286,41 +320,44 @@ export function validatePost({ text: shared, textFor, media, mediaCount = media 
     problems.push({ platform: null, message: "Pick at least one account to post to." });
     return problems;
   }
+  const push = (platform, message, action) => problems.push({ platform, message, action });
 
   for (const platform of platforms) {
     const rules = COMPOSER_PLATFORMS[platform];
     if (!rules) continue;
     const text = textFor ? textFor(platform) : shared;
     const trimmed = text.trim();
-    // A Reel / Story / Short has its own media rule, and its messages say
-    // which type it is about ("Reel → Add at least 1 video.").
-    const type = postTypeOf(platform, options[platform]);
-    const mediaRule = type?.media || rules.media;
-    const prefix = type && type !== rules.types[0] ? `${type.label} → ` : "";
-    // Networks that insist on media already say so below, more usefully.
-    if (!trimmed && !media && mediaRule === "optional")
-      problems.push({ platform, message: "Add some text or an image or video." });
     if (text.length > rules.maxChars)
-      problems.push({
+      push(
         platform,
-        message: `Text is ${(text.length - rules.maxChars).toLocaleString()} characters over the ${rules.maxChars.toLocaleString()} limit.`,
-      });
-    if (mediaRule === "required" && !media)
-      problems.push({ platform, message: `${prefix}Add at least 1 image or video.` });
-    if (mediaRule === "video" && media?.type !== "video")
-      problems.push({
-        platform,
-        message: prefix ? `${prefix}Add at least 1 video.` : "Add a video — this network only posts video.",
-      });
+        `Text is ${(text.length - rules.maxChars).toLocaleString()} characters over the ${rules.maxChars.toLocaleString()} limit.`,
+        "text",
+      );
     for (const f of rules.fields || [])
       if (f.required && !String(options[platform]?.[f.key] ?? "").trim())
-        problems.push({ platform, message: `Choose a ${f.label.toLowerCase()} in ${rules.label} settings.` });
-    const max = maxMediaFor(platform, options[platform]);
-    if (mediaCount > max)
-      problems.push({
-        platform,
-        message: `${prefix}${rules.label} takes up to ${max} ${max === 1 ? "image or video" : "images or videos"} — you have ${mediaCount}.`,
-      });
+        push(platform, `Choose a ${f.label.toLowerCase()} in ${rules.label} settings.`, "settings");
+
+    // Each chosen type is its own post, with its own media rule. Its messages
+    // say which type they're about ("Reel → Add at least 1 video.") — always
+    // when several are chosen, else only for a type that isn't the default.
+    const chosen = postTypesOf(platform, options[platform]);
+    for (const type of chosen.length ? chosen : [null]) {
+      const mediaRule = type?.media || rules.media;
+      const prefix = type && (chosen.length > 1 || type !== rules.types[0]) ? `${type.label} → ` : "";
+      // Networks that insist on media already say so below, more usefully.
+      if (!trimmed && !media && mediaRule === "optional")
+        push(platform, `${prefix}Add some text or an image or video.`, "text");
+      if (mediaRule === "required" && !media) push(platform, `${prefix}Add at least 1 image or video.`, "media");
+      if (mediaRule === "video" && media?.type !== "video")
+        push(platform, prefix ? `${prefix}Add at least 1 video.` : "Add a video — this network only posts video.", "video");
+      const max = maxMediaFor(platform, options[platform], type);
+      if (mediaCount > max)
+        push(
+          platform,
+          `${prefix}${rules.label} takes up to ${max} ${max === 1 ? "image or video" : "images or videos"} — you have ${mediaCount}.`,
+          "manage",
+        );
+    }
   }
   return problems;
 }

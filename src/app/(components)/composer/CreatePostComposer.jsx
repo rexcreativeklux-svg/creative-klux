@@ -74,6 +74,7 @@ import {
   COMPOSER_PLATFORMS,
   isComposable,
   postTypeOf,
+  postTypesOf,
   publishComposedPost,
   validatePost,
 } from "./composerPlatforms";
@@ -122,15 +123,28 @@ function NetworkIcon({ platform, active = true, size = 36 }) {
 }
 
 /**
- * Metricool's type pill next to a network's icon — "POST ⌄" — and its menu:
- * each type with its icon, a one-line description and a check on the current
- * one. Only for networks with `types` (Facebook, Instagram, YouTube).
+ * The type pill next to a network's icon — "POST ⌄" — and its menu: each type
+ * with its icon, a one-line description and a tick box. Unlike Metricool's
+ * (one type), several can be ticked — a Post and a Story of the same thing —
+ * and each goes out as its own post. One always stays ticked. Only for
+ * networks with `types` (Facebook, Instagram, YouTube).
+ *
+ * @param {string[]} props.value  The ticked type ids.
+ * @param {(ids: string[]) => void} props.onChange
  */
 function PostTypePill({ platform, value, onChange, disabled, mediaType }) {
   const types = COMPOSER_PLATFORMS[platform]?.types;
   const [open, setOpen] = useState(false);
   if (!types?.length) return null;
-  const current = types.find((t) => t.id === value) || types[0];
+  const chosen = types.filter((t) => value.includes(t.id));
+  const current = chosen.length ? chosen : [types[0]];
+  const label = current.map((t) => t.label).join(" + ");
+  const toggle = (id) => {
+    const ids = current.map((t) => t.id);
+    const next = ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id];
+    if (!next.length) return; // one always stays ticked
+    onChange(types.filter((t) => next.includes(t.id)).map((t) => t.id));
+  };
   return (
     <span className="relative">
       <button
@@ -139,12 +153,12 @@ function PostTypePill({ platform, value, onChange, disabled, mediaType }) {
         disabled={disabled}
         aria-haspopup="menu"
         aria-expanded={open}
-        aria-label={`${COMPOSER_PLATFORMS[platform].label} post type: ${current.label}`}
+        aria-label={`${COMPOSER_PLATFORMS[platform].label} post types: ${label}`}
         className={`flex h-6 cursor-pointer items-center gap-0.5 rounded-full px-2 text-[10px] font-bold uppercase tracking-wide text-gray-800 transition-colors disabled:cursor-not-allowed ${
           open ? "bg-gray-300" : "bg-gray-100 hover:bg-gray-200"
         }`}
       >
-        {current.label}
+        {label}
         <ChevronDown className="h-3 w-3" strokeWidth={2.5} />
       </button>
       {open && (
@@ -154,28 +168,34 @@ function PostTypePill({ platform, value, onChange, disabled, mediaType }) {
             role="menu"
             className="absolute left-0 top-full z-40 mt-1.5 w-64 overflow-hidden rounded-xl border border-gray-200 bg-surface py-1 shadow-xl"
           >
+            <p className="px-3.5 pb-1 pt-1.5 text-[11px] text-gray-500">Tick one or more — each goes out as its own post.</p>
             {types.map((t) => {
-              const on = t.id === current.id;
+              const on = current.some((c) => c.id === t.id);
+              const last = on && current.length === 1;
               // A video-only type (Reel, Short) can't carry the image attached
               const blocked = t.media === "video" && mediaType === "image";
               return (
                 <button
                   key={t.id}
                   type="button"
-                  role="menuitemradio"
+                  role="menuitemcheckbox"
                   aria-checked={on}
                   disabled={blocked}
-                  title={blocked ? `${t.label}s need a video` : undefined}
-                  onClick={() => {
-                    onChange(t.id);
-                    setOpen(false);
-                  }}
+                  title={blocked ? `${t.label}s need a video` : last ? "At least one type stays ticked" : undefined}
+                  onClick={() => toggle(t.id)}
                   className={`flex w-full items-center gap-3 px-3.5 py-2.5 text-left transition-colors ${
                     blocked
                       ? "cursor-not-allowed opacity-40"
                       : `cursor-pointer ${on ? "bg-gray-100" : "hover:bg-gray-50"}`
                   }`}
                 >
+                  <span
+                    className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border ${
+                      on ? "border-gray-900 bg-gray-900 text-white" : "border-gray-300 bg-surface"
+                    }`}
+                  >
+                    {on && <Check className="h-3 w-3" strokeWidth={3} />}
+                  </span>
                   <t.Icon className="h-5 w-5 shrink-0 text-gray-800" />
                   <span className="min-w-0 flex-1">
                     <span className={`block text-sm text-gray-900 ${on ? "font-semibold" : ""}`}>{t.label}</span>
@@ -183,10 +203,18 @@ function PostTypePill({ platform, value, onChange, disabled, mediaType }) {
                       {blocked ? "Needs a video — remove the image to use this" : t.description}
                     </span>
                   </span>
-                  {on && <Check className="h-4 w-4 shrink-0 text-gray-800" />}
                 </button>
               );
             })}
+            <div className="mt-1 border-t border-gray-100 px-3.5 pb-1 pt-2 text-right">
+              <button
+                type="button"
+                onClick={() => setOpen(false)}
+                className="cursor-pointer rounded-md bg-gray-900 px-3 py-1 text-xs font-semibold text-white hover:opacity-90"
+              >
+                Done
+              </button>
+            </div>
           </div>
         </>
       )}
@@ -340,7 +368,23 @@ function ComposerScreen({
   );
   const media = mediaList[0] || null;
   const uploading = mediaList.some((m) => m.uploading);
-  const [options, setOptions] = useState(() => ({ ...(initialOptions || {}) })); // { [platform]: { title, link, … } }
+  const [rawOptions, setOptions] = useState(() => ({ ...(initialOptions || {}) })); // { [platform]: { title, link, … } }
+  // An image attached while a Reel / Short is ticked: those video-only types
+  // are greyed out, so they drop out of what's used (falling back to the
+  // network's default type if nothing else is left). Worked out here rather
+  // than in an effect, so removing the image brings the ticks back.
+  const options = useMemo(() => {
+    if (media?.type !== "image") return rawOptions;
+    let next = rawOptions;
+    for (const [platform, opts] of Object.entries(rawOptions)) {
+      const chosen = postTypesOf(platform, opts);
+      if (!chosen.some((t) => t.media === "video")) continue;
+      const kept = chosen.filter((t) => t.media !== "video").map((t) => t.id);
+      const ids = kept.length ? kept : [COMPOSER_PLATFORMS[platform].types[0].id];
+      next = { ...next, [platform]: { ...opts, post_types: ids, post_type: ids[0] } };
+    }
+    return next;
+  }, [rawOptions, media?.type]);
   // Attachment screens: the Manage files view, the viewer, the alt-text dialog.
   const [manageOpen, setManageOpen] = useState(false);
   const [viewing, setViewing] = useState(null);
@@ -425,20 +469,6 @@ function ComposerScreen({
   const setOption = (platform, key, value) =>
     setOptions((prev) => ({ ...prev, [platform]: { ...prev[platform], [key]: value } }));
 
-  // An image attached while a Reel / Short is chosen: fall back to the
-  // network's default type, since the video-only types are greyed out.
-  useEffect(() => {
-    if (media?.type !== "image") return;
-    setOptions((prev) => {
-      let next = prev;
-      for (const [platform, opts] of Object.entries(prev)) {
-        if (postTypeOf(platform, opts)?.media !== "video") continue;
-        next = { ...next, [platform]: { ...opts, post_type: COMPOSER_PLATFORMS[platform].types[0].id } };
-      }
-      return next;
-    });
-  }, [media?.type]);
-
   const togglePlatform = (platform) =>
     setPlatforms((prev) =>
       prev.includes(platform) ? prev.filter((p) => p !== platform) : [...prev, platform],
@@ -447,15 +477,72 @@ function ComposerScreen({
   // ── Validation ───────────────────────────────────────────────────────────
   // Networks that already took this post are done — they drop out of the
   // checks and the next publish, so a retry only goes where it failed.
-  const [results, setResults] = useState({}); // { [platform]: {status, message} }
-  const pending = platforms.filter((p) => results[p]?.status !== "done");
-  const problems = validatePost({ text, textFor, media, mediaCount: mediaList.length, platforms: pending, options });
+  // { [platform]: {status, message, done: [post type ids that went out]} }
+  const [results, setResults] = useState({});
+  // What a network still has to send: each chosen post type (several can be
+  // chosen) that hasn't gone out yet — [null] for a network without types.
+  const typesToSend = (p) => {
+    const chosen = postTypesOf(p, options[p]);
+    if (!chosen.length) return results[p]?.status === "done" ? [] : [null];
+    const done = results[p]?.done || [];
+    return chosen.filter((t) => !done.includes(t.id));
+  };
+  const pending = platforms.filter((p) => results[p]?.status !== "done" && typesToSend(p).length > 0);
+  const postCount = pending.reduce((n, p) => n + typesToSend(p).length, 0);
+  // Only what is still to go out is checked.
+  const checkOptions = { ...options };
+  for (const p of pending) {
+    const left = typesToSend(p).filter(Boolean);
+    if (left.length) checkOptions[p] = { ...options[p], post_types: left.map((t) => t.id) };
+  }
+  const problems = validatePost({ text, textFor, media, mediaCount: mediaList.length, platforms: pending, options: checkOptions });
   const hasProblem = (platform) => problems.some((pr) => pr.platform === platform);
+
+  // The same problem on several networks is one line with each network's
+  // icon, as Metricool lists them ("Add an image or a video" · Pinterest, TikTok).
+  const problemGroups = [];
+  for (const pr of problems) {
+    const key = `${pr.action || ""}|${pr.message}`;
+    const g = problemGroups.find((x) => x.key === key);
+    if (g) {
+      if (pr.platform) g.platforms.push(pr.platform);
+    } else {
+      problemGroups.push({ key, message: pr.message, action: pr.action, platforms: pr.platform ? [pr.platform] : [] });
+    }
+  }
+
+  const problemNetworks = new Set(problems.map((pr) => pr.platform).filter(Boolean)).size;
+
+  // The button on each line and what it does.
+  const mediaMenuRef = useRef(null);
+  const FIXES = { text: "Write text", media: "Add media", video: "Add video", settings: "Go to setting", manage: "Manage files" };
+  const fixProblem = ({ action, platforms: on }) => {
+    const p = on[0];
+    if (action === "media" || action === "video") {
+      mediaMenuRef.current?.open();
+    } else if (action === "manage") {
+      setManageOpen(true);
+    } else if (action === "settings" && p) {
+      setOpenSections((s) => ({ ...s, [p]: true }));
+      // After the section has opened.
+      requestAnimationFrame(() =>
+        document.getElementById(`composer-settings-${p}`)?.scrollIntoView({ behavior: "smooth", block: "start" }),
+      );
+    } else if (action === "text") {
+      // A network with its own text is fixed in its own tab.
+      if (p && editByNetwork && customText[p] != null) setEditTab(p);
+      requestAnimationFrame(() => editorRef.current?.focus());
+    }
+  };
   const [errorsOpen, setErrorsOpen] = useState(true);
 
   // ── Preview ──────────────────────────────────────────────────────────────
   const [previewPick, setPreviewPick] = useState(null);
   const previewPlatform = platforms.includes(previewPick) ? previewPick : platforms[0];
+  // With several types ticked (Post + Story), the preview shows one at a time
+  const [previewTypePick, setPreviewTypePick] = useState(null);
+  const previewTypes = previewPlatform ? postTypesOf(previewPlatform, options[previewPlatform]) : [];
+  const previewType = previewTypes.find((t) => t.id === previewTypePick) || previewTypes[0] || null;
   const [mobileTab, setMobileTab] = useState("edit"); // below lg: edit | preview
   // How the preview is framed: inside a phone, or as the desktop feed shows it.
   const [device, setDevice] = useState("phone"); // phone | desktop
@@ -507,28 +594,53 @@ function ComposerScreen({
     const published = [];
     const failed = [];
 
-    // One network at a time, so each row's status reads in order and one
-    // network's refusal never hides another's success.
+    // One network at a time, and within it one post type at a time (a Post
+    // and a Story are two posts), so each row's status reads in order and one
+    // refusal never hides another's success. A type that went out is
+    // remembered, so a retry never posts it twice.
     for (const platform of pending) {
-      setResults((prev) => ({ ...prev, [platform]: { status: "publishing" } }));
-      try {
-        const res = await publishComposedPost(platform, {
-          text: textFor(platform),
-          media: hosted,
-          options: options[platform],
-          brandId,
-        });
-        published.push(platform);
-        setResults((prev) => ({ ...prev, [platform]: { status: "done", message: res.message } }));
-        console.log(`✅ [composer] published to ${platform}`);
-      } catch (err) {
-        failed.push(platform);
-        console.error(`❌ [composer] ${platform} refused:`, err);
-        setResults((prev) => ({
-          ...prev,
-          [platform]: { status: "failed", message: err.message || "Publish failed" },
-        }));
+      const types = typesToSend(platform);
+      const several = types.filter(Boolean).length > 1;
+      const done = [...(results[platform]?.done || [])];
+      const notes = [];
+      const errors = [];
+      setResults((prev) => ({ ...prev, [platform]: { ...prev[platform], status: "publishing" } }));
+      for (const type of types) {
+        const label = type ? `${type.label}: ` : "";
+        try {
+          const res = await publishComposedPost(platform, {
+            text: textFor(platform),
+            media: hosted,
+            options: type ? { ...options[platform], post_type: type.id } : options[platform],
+            brandId,
+          });
+          if (type) done.push(type.id);
+          if (res.message) notes.push(several ? `${label}${res.message}` : res.message);
+          console.log(`✅ [composer] published to ${platform}${type ? ` as ${type.id}` : ""}`);
+        } catch (err) {
+          errors.push(`${several ? label : ""}${err.message || "Publish failed"}`);
+          console.error(`❌ [composer] ${platform}${type ? ` (${type.id})` : ""} refused:`, err);
+        }
       }
+      const wentOut = types.length - errors.length;
+      if (wentOut > 0) published.push(platform);
+      if (errors.length) failed.push(platform);
+      setResults((prev) => ({
+        ...prev,
+        [platform]: errors.length
+          ? {
+              status: "failed",
+              done,
+              // "Story: <the network's words> · Post went out"
+              message: [
+                ...errors,
+                ...(done.length
+                  ? [`${done.map((id) => COMPOSER_PLATFORMS[platform].types?.find((t) => t.id === id)?.label).join(", ")} went out`]
+                  : []),
+              ].join(" · "),
+            }
+          : { status: "done", done, message: notes.join(" · ") || undefined },
+      }));
     }
     setPublishing(false);
 
@@ -696,6 +808,7 @@ function ComposerScreen({
                 addMenu={
                   <MediaMenu
                     label="Add files"
+                    multiple
                     disabled={publishing}
                     onFile={handleFile}
                     onPick={pickHostedMedia}
@@ -717,7 +830,8 @@ function ComposerScreen({
                   {connected.map((p) => {
                     const on = platforms.includes(p);
                     const r = results[p];
-                    const type = on ? postTypeOf(p, options[p]) : null;
+                    const types = on ? postTypesOf(p, options[p]) : [];
+                    const type = types[0] || null;
                     return (
                       <span key={p} className="flex items-center gap-1">
                       <button
@@ -748,18 +862,27 @@ function ComposerScreen({
                         )}
                         {/* The post type on the icon's corner, as Metricool shows it */}
                         {type && !r?.status && (
-                          <span className="absolute -bottom-1 -right-1 flex h-4.5 w-4.5 items-center justify-center rounded-md bg-surface text-gray-800 shadow ring-1 ring-gray-200">
-                            <type.Icon className="h-3 w-3" strokeWidth={2.25} />
+                          <span
+                            className={`absolute -bottom-1 -right-1 flex h-4.5 items-center justify-center rounded-md bg-surface text-gray-800 shadow ring-1 ring-gray-200 ${
+                              types.length > 1 ? "min-w-4.5 px-0.5 text-[9px] font-bold" : "w-4.5"
+                            }`}
+                          >
+                            {types.length > 1 ? types.length : <type.Icon className="h-3 w-3" strokeWidth={2.25} />}
                           </span>
                         )}
                       </button>
                       {type && (
                         <PostTypePill
                           platform={p}
-                          value={type.id}
+                          value={types.map((t) => t.id)}
                           disabled={publishing}
                           mediaType={media?.type}
-                          onChange={(id) => setOption(p, "post_type", id)}
+                          onChange={(ids) =>
+                            setOptions((prev) => ({
+                              ...prev,
+                              [p]: { ...prev[p], post_types: ids, post_type: ids[0] },
+                            }))
+                          }
                         />
                       )}
                       </span>
@@ -934,6 +1057,8 @@ function ComposerScreen({
               <div className="flex items-center gap-2 border-t border-gray-100 px-3 py-2">
                 {/* Add multimedia — computer, library, AI, stock (Metricool's menu). */}
                 <MediaMenu
+                  multiple
+                  controlRef={mediaMenuRef}
                   disabled={publishing}
                   onFile={handleFile}
                   onPick={pickHostedMedia}
@@ -979,7 +1104,7 @@ function ComposerScreen({
                 const { label, fields, Icon, color } = COMPOSER_PLATFORMS[p];
                 const open = !!openSections[p];
                 return (
-                  <div key={p} className="rounded-xl border border-gray-200">
+                  <div key={p} id={`composer-settings-${p}`} className="scroll-mt-3 rounded-xl border border-gray-200">
                     <button
                       type="button"
                       onClick={() => setOpenSections((s) => ({ ...s, [p]: !s[p] }))}
@@ -1076,20 +1201,35 @@ function ComposerScreen({
               >
                 <AlertTriangle className="h-4 w-4" />
                 {problems.length} {problems.length === 1 ? "error" : "errors"}
+                {problemNetworks > 1 && ` on ${problemNetworks} networks`}
                 {errorsOpen ? <ChevronDown className="ml-auto h-4 w-4" /> : <ChevronUp className="ml-auto h-4 w-4" />}
               </button>
               {errorsOpen && (
-                <ul className="max-h-32 space-y-1.5 overflow-y-auto px-3 py-2.5">
-                  {problems.map((pr, i) => {
-                    const meta = pr.platform && COMPOSER_PLATFORMS[pr.platform];
+                <ul className="max-h-40 divide-y divide-gray-100 overflow-y-auto px-3 py-1">
+                  {problemGroups.map((g) => {
+                    const fix = g.action && FIXES[g.action];
                     return (
-                      <li key={i} className="flex items-start gap-2 text-xs text-gray-700">
-                        {meta ? (
-                          <meta.Icon style={{ color: meta.color, fontSize: 14 }} className="mt-0.5 shrink-0" />
-                        ) : (
-                          <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-red-500" />
+                      <li key={g.key} className="flex items-center gap-2 py-1.5 text-xs text-gray-700">
+                        <span className="flex shrink-0 items-center gap-1">
+                          {g.platforms.length ? (
+                            g.platforms.map((p) => {
+                              const meta = COMPOSER_PLATFORMS[p];
+                              return <meta.Icon key={p} title={meta.label} style={{ color: meta.color, fontSize: 14 }} />;
+                            })
+                          ) : (
+                            <AlertTriangle className="h-3.5 w-3.5 text-red-500" />
+                          )}
+                        </span>
+                        <span className="min-w-0 flex-1">{g.message}</span>
+                        {fix && !publishing && (
+                          <button
+                            type="button"
+                            onClick={() => fixProblem(g)}
+                            className="shrink-0 cursor-pointer rounded-md border border-gray-300 bg-surface px-2 py-0.5 text-[11px] font-medium text-gray-800 transition-colors hover:bg-gray-100"
+                          >
+                            {fix}
+                          </button>
                         )}
-                        {pr.message}
                       </li>
                     );
                   })}
@@ -1125,10 +1265,13 @@ function ComposerScreen({
                     : Object.values(results).some((r) => r.status === "failed")
                       ? "Retry"
                       : "Publish now"}
-                {/* How many accounts this goes to */}
-                {!publishing && pending.length > 0 && (
-                  <span className="rounded-full bg-white/25 px-1.5 text-[11px] tabular-nums">
-                    {pending.length}
+                {/* How many posts go out — a Post and a Story on one account are two */}
+                {!publishing && postCount > 0 && (
+                  <span
+                    title={`${postCount} ${postCount === 1 ? "post" : "posts"} to ${pending.length} ${pending.length === 1 ? "account" : "accounts"}`}
+                    className="rounded-full bg-white/25 px-1.5 text-[11px] tabular-nums"
+                  >
+                    {postCount}
                   </span>
                 )}
               </button>
@@ -1241,13 +1384,38 @@ function ComposerScreen({
           </div>
 
           <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6">
+            {previewTypes.length > 1 && (
+              <div className="mb-4 flex justify-center">
+                <div
+                  role="tablist"
+                  aria-label={`${COMPOSER_PLATFORMS[previewPlatform].label} post types`}
+                  className="flex rounded-full bg-gray-100 p-0.5"
+                >
+                  {previewTypes.map((t) => (
+                    <button
+                      key={t.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={t.id === previewType?.id}
+                      onClick={() => setPreviewTypePick(t.id)}
+                      className={`flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition-colors ${
+                        t.id === previewType?.id ? "bg-surface text-gray-900 shadow" : "text-gray-500 hover:text-gray-800"
+                      }`}
+                    >
+                      <t.Icon className="h-3.5 w-3.5" />
+                      {t.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
             {previewPlatform ? (
               device === "phone" ? (
                 /* A phone running the network's app — status bar, its top
                    bar and tabs, the post in its feed (see PhoneFrame). */
                 <PhoneFrame
                   platform={previewPlatform}
-                  immersive={!!postTypeOf(previewPlatform, options[previewPlatform])?.vertical}
+                  immersive={!!previewType?.vertical}
                   name={accountName(previewPlatform)}
                   logo={activeBrand?.logo}
                 >
@@ -1260,7 +1428,7 @@ function ComposerScreen({
                     media={media}
                     mediaList={mediaList}
                     options={options[previewPlatform]}
-                    postType={postTypeOf(previewPlatform, options[previewPlatform])}
+                    postType={previewType}
                   />
                 </PhoneFrame>
               ) : (
@@ -1269,7 +1437,7 @@ function ComposerScreen({
                   platform={previewPlatform}
                   immersive={
                     previewPlatform === "tiktok" ||
-                    !!postTypeOf(previewPlatform, options[previewPlatform])?.vertical
+                    !!previewType?.vertical
                   }
                 >
                   <PostPreview
@@ -1281,7 +1449,7 @@ function ComposerScreen({
                     media={media}
                     mediaList={mediaList}
                     options={options[previewPlatform]}
-                    postType={postTypeOf(previewPlatform, options[previewPlatform])}
+                    postType={previewType}
                   />
                 </DesktopFrame>
               )

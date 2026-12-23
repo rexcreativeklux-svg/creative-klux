@@ -5,8 +5,8 @@
 // The composer's "Add multimedia" button and its menu, laid out like
 // Metricool's:
 //
-//   Add image                 → a file from the computer
-//   Add video                 → a file from the computer
+//   Add image                 → upload window: files from the computer, or a link
+//   Add video                 → upload window: files from the computer, or a link
 //   ───────────
 //   My library                → the brand's gallery (MediaPickerModal)
 //   Brand images              → the brand's own images
@@ -23,7 +23,7 @@
 // Stock media comes through the app's /api/pexels proxy (free, the key stays
 // on the server). A pick hands back a hosted link the networks can fetch.
 
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   ChevronDown,
   ChevronRight,
@@ -38,8 +38,13 @@ import {
   Clapperboard,
   Palette,
   Wand2,
+  Upload,
+  Link2,
+  Loader2,
+  X,
 } from "lucide-react";
 import MediaPickerModal from "@/app/(components)/MediaPickerModal";
+import ResponsiveModal from "@/app/(components)/ui/ResponsiveModal";
 import FloatingPanel from "./FloatingPanel";
 import StudioPanel from "./StudioPanel";
 
@@ -111,6 +116,188 @@ function Flyout({ top, children }) {
     <div ref={ref} className="absolute" style={{ visibility: "hidden" }}>
       {children}
     </div>
+  );
+}
+
+/**
+ * Metricool's "Image upload" / "Video upload" window: From computer (click or
+ * drop files, see them, Accept) or From URL (a direct link to a public file).
+ * A link is loaded in the browser first, so one that isn't really an image or
+ * video — or isn't public — is refused here rather than by the network.
+ */
+function UploadDialog({ kind, multiple, onClose, onFiles, onLink }) {
+  const isVideo = kind === "video";
+  const [tab, setTab] = useState("computer");
+  const [files, setFiles] = useState([]);
+  const [url, setUrl] = useState("");
+  const [state, setState] = useState({ checking: false, error: "" });
+  const [over, setOver] = useState(false);
+  const inputRef = useRef(null);
+
+  const take = (list) => {
+    const all = [...(list || [])];
+    const ok = all.filter((f) => f.type.startsWith(isVideo ? "video/" : "image/"));
+    setState({ checking: false, error: ok.length < all.length ? `Only ${isVideo ? "videos" : "images"} can be added here.` : "" });
+    if (ok.length) setFiles((prev) => (multiple ? [...prev, ...ok] : ok.slice(0, 1)));
+  };
+
+  // Load the link the way a network would, without keeping it.
+  const checkLink = (src) =>
+    new Promise((resolve, reject) => {
+      const el = isVideo ? document.createElement("video") : new Image();
+      const done = (ok) => {
+        clearTimeout(timer);
+        el.onload = el.onerror = el.onloadedmetadata = null;
+        ok ? resolve() : reject();
+      };
+      const timer = setTimeout(() => done(false), 15000);
+      if (isVideo) {
+        el.preload = "metadata";
+        el.onloadedmetadata = () => done(true);
+      } else {
+        el.onload = () => done(true);
+      }
+      el.onerror = () => done(false);
+      el.src = src;
+    });
+
+  const link = url.trim();
+  const linkValid = /^https?:\/\/\S+$/i.test(link);
+  const canAccept = tab === "computer" ? files.length > 0 : linkValid && !state.checking;
+
+  const accept = async () => {
+    if (tab === "computer") {
+      onFiles(files);
+      onClose();
+      return;
+    }
+    setState({ checking: true, error: "" });
+    try {
+      await checkLink(link);
+    } catch {
+      setState({
+        checking: false,
+        error: `Couldn't open ${isVideo ? "a video" : "an image"} at this link. It has to be a direct, public link to the file.`,
+      });
+      return;
+    }
+    const name = decodeURIComponent(link.split("?")[0].split("/").pop() || "") || (isVideo ? "video" : "image");
+    onLink({ type: kind, url: link, previewUrl: link, name });
+    onClose();
+  };
+
+  const tabCls = (id) =>
+    `flex cursor-pointer items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+      tab === id ? "bg-surface text-gray-900 shadow-sm" : "text-gray-500 hover:text-gray-800"
+    }`;
+
+  return (
+    <ResponsiveModal
+      isOpen
+      onClose={onClose}
+      title={isVideo ? "Video upload" : "Image upload"}
+      icon={isVideo ? Video : ImageIcon}
+      size="md"
+      zIndex={130}
+      footer={
+        <>
+          <button type="button" onClick={onClose} className="cursor-pointer rounded-lg px-4 py-2 text-sm font-medium text-gray-600 hover:bg-gray-100">
+            Cancel
+          </button>
+          <button
+            type="button"
+            onClick={accept}
+            disabled={!canAccept}
+            className="flex cursor-pointer items-center gap-1.5 rounded-lg bg-[#003dda] px-4 py-2 text-sm font-semibold text-white hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {state.checking && <Loader2 className="h-4 w-4 animate-spin" />}
+            {tab === "computer" && files.length > 1 ? `Add ${files.length}` : "Accept"}
+          </button>
+        </>
+      }
+    >
+      <div className="mb-4 inline-flex rounded-lg bg-gray-100 p-1">
+        <button type="button" className={tabCls("computer")} onClick={() => setTab("computer")}>
+          <Upload className="h-3.5 w-3.5" /> From computer
+        </button>
+        <button type="button" className={tabCls("url")} onClick={() => setTab("url")}>
+          <Link2 className="h-3.5 w-3.5" /> From URL
+        </button>
+      </div>
+
+      {tab === "computer" ? (
+        <>
+          <input
+            ref={inputRef}
+            type="file"
+            accept={isVideo ? "video/*" : "image/*"}
+            multiple={multiple}
+            className="hidden"
+            onChange={(e) => {
+              take(e.target.files);
+              e.target.value = ""; // the same file can be picked again
+            }}
+          />
+          <button
+            type="button"
+            onClick={() => inputRef.current?.click()}
+            onDragOver={(e) => {
+              e.preventDefault();
+              setOver(true);
+            }}
+            onDragLeave={() => setOver(false)}
+            onDrop={(e) => {
+              e.preventDefault();
+              setOver(false);
+              take(e.dataTransfer.files);
+            }}
+            className={`flex h-32 w-full cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed text-sm transition-colors ${
+              over ? "border-[#003dda] bg-blue-50 text-[#003dda]" : "border-gray-300 text-gray-500 hover:border-gray-400"
+            }`}
+          >
+            <Upload className="h-5 w-5" />
+            Click to select or drag your {multiple ? "files" : "file"} here.
+          </button>
+          {files.length > 0 && (
+            <ul className="mt-3 max-h-40 space-y-1 overflow-y-auto">
+              {files.map((f, i) => (
+                <li key={`${f.name}-${i}`} className="flex items-center gap-2 rounded-lg bg-gray-50 px-2.5 py-1.5 text-xs text-gray-700">
+                  {isVideo ? <Video className="h-3.5 w-3.5 text-gray-400" /> : <ImageIcon className="h-3.5 w-3.5 text-gray-400" />}
+                  <span className="min-w-0 flex-1 truncate">{f.name}</span>
+                  <span className="text-gray-400">
+                    {f.size < 1048576 ? `${Math.max(1, Math.round(f.size / 1024))} KB` : `${(f.size / 1048576).toFixed(1)} MB`}
+                  </span>
+                  <button
+                    type="button"
+                    aria-label={`Remove ${f.name}`}
+                    onClick={() => setFiles((prev) => prev.filter((_, j) => j !== i))}
+                    className="cursor-pointer rounded p-0.5 text-gray-400 hover:bg-gray-200 hover:text-gray-700"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
+      ) : (
+        <label className="block">
+          <span className="mb-1 block text-xs font-medium text-gray-600">URL</span>
+          <input
+            autoFocus
+            value={url}
+            onChange={(e) => {
+              setUrl(e.target.value);
+              if (state.error) setState({ checking: false, error: "" });
+            }}
+            onKeyDown={(e) => e.key === "Enter" && canAccept && accept()}
+            placeholder={`Enter a direct link to a public ${isVideo ? "video" : "image"}`}
+            className="h-10 w-full rounded-lg border border-gray-200 bg-surface px-3 text-sm text-gray-800 outline-none placeholder:text-gray-400 focus:border-[#003dda]"
+          />
+        </label>
+      )}
+      {state.error && <p className="mt-2 text-xs text-red-600">{state.error}</p>}
+    </ResponsiveModal>
   );
 }
 
@@ -246,16 +433,28 @@ function StockPanel({ kind, onPick }) {
  * @param {string} [props.label]        A labelled button instead of the icon.
  * @param {boolean} [props.tile]        A square "+" tile (the ad form's).
  * @param {boolean} [props.imagesOnly]  Leave out the video rows.
+ * @param {boolean} [props.multiple]    Several at once: Add image / Add video
+ *   take several files from the computer (as Metricool's do), and the library
+ *   picker several items — each one goes to onFile / onPick in turn. Off for
+ *   slots that hold a single file (an ad's image, its logo).
+ * @param {{current: any}} [props.controlRef]  Given `{ open() }`, so the host
+ *   can open this menu from elsewhere (an error's "Add media" button).
  */
-export default function MediaMenu({ disabled = false, onFile, onPick, activeBrand, label, tile = false, imagesOnly = false }) {
+export default function MediaMenu({ disabled = false, onFile, onPick, activeBrand, label, tile = false, imagesOnly = false, multiple = false, controlRef }) {
   const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (!controlRef) return;
+    controlRef.current = { open: () => setOpen(true) };
+    return () => {
+      controlRef.current = null;
+    };
+  }, [controlRef]);
   // The open flyout and the row it hangs from: { kind, top } or null, where
   // kind is "image" | "video" | "magic" | "creative".
   const [flyout, setFlyout] = useState(null);
   const [picker, setPicker] = useState(null); // MediaPickerModal tab, or null
   const rootRef = useRef(null); // the button's wrapper — the menu's anchor
   const panelRef = useRef(null); // the floating menu (portalled)
-  const inputId = useId();
 
   const close = () => {
     setOpen(false);
@@ -282,15 +481,23 @@ export default function MediaMenu({ disabled = false, onFile, onPick, activeBran
     };
   }, [open]);
 
-  // The hidden file inputs, found by id when a row is clicked.
+  // Add image / Add video open the upload window (Metricool's), which takes
+  // files from the computer or a link.
+  const [upload, setUpload] = useState(null); // "image" | "video" | null
   function chooseImage() {
-    document.getElementById(`${inputId}-image`)?.click();
+    setUpload("image");
     close();
   }
   function chooseVideo() {
-    document.getElementById(`${inputId}-video`)?.click();
+    setUpload("video");
     close();
   }
+
+  // Every chosen file, in the order picked (one when `multiple` is off).
+  const addFiles = (list) => {
+    const files = [...(list || [])];
+    (multiple ? files : files.slice(0, 1)).forEach((f) => onFile(f));
+  };
 
   const pick = (media) => {
     onPick(media);
@@ -320,26 +527,16 @@ export default function MediaMenu({ disabled = false, onFile, onPick, activeBran
 
   return (
     <div ref={rootRef} className="relative">
-      <input
-        id={`${inputId}-image`}
-        type="file"
-        accept="image/*"
-        className="hidden"
-        onChange={(e) => {
-          onFile(e.target.files?.[0]);
-          e.target.value = ""; // the same file can be picked again
-        }}
-      />
-      <input
-        id={`${inputId}-video`}
-        type="file"
-        accept="video/*"
-        className="hidden"
-        onChange={(e) => {
-          onFile(e.target.files?.[0]);
-          e.target.value = "";
-        }}
-      />
+      {upload && (
+        <UploadDialog
+          key={upload}
+          kind={upload}
+          multiple={multiple}
+          onClose={() => setUpload(null)}
+          onFiles={addFiles}
+          onLink={onPick}
+        />
+      )}
 
       {tile ? (
         <button
@@ -438,13 +635,15 @@ export default function MediaMenu({ disabled = false, onFile, onPick, activeBran
         isOpen={!!picker}
         initialTab={picker || "library"}
         activeBrand={activeBrand}
-        // Several at once — the composer checks each network's own limit.
-        maxSelectable={10}
+        // Several at once in the post composer (it checks each network's own
+        // limit); one for a single-file slot.
+        maxSelectable={multiple ? 10 : 1}
         onClose={() => setPicker(null)}
         onCancel={() => setPicker(null)}
         onApply={(items = [], others = []) => {
           setPicker(null);
-          for (const it of [...items, ...others.map((src) => (typeof src === "string" ? { src } : src))]) {
+          const all = [...items, ...others.map((src) => (typeof src === "string" ? { src } : src))];
+          for (const it of multiple ? all : all.slice(0, 1)) {
             const src = it?.src || it?.url;
             if (!src) continue;
             const type = it.type === "video" || isVideoUrl(src) ? "video" : "image";

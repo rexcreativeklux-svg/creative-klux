@@ -10,15 +10,49 @@
  *     as `profile_pic` (same URL-only pattern the brand logo uses)
  * All feedback uses sonner toasts.
  *
- * ⚠️ Password change, active sessions, and delete-account are still pointed at
- * the OLD backend and need the real `…/creativeklux-userend` endpoints. They are
- * marked TODO(endpoint) below — swap the fetch calls once the specs are known.
+ * Password, Active sessions and Delete account use the account endpoints
+ * (backend Dec 25 2026), all under …/creativeklux-userend/account:
+ *   PUT    password                 { current_password, new_password }
+ *   GET    sessions                 → { sessions: [...] }, this device first
+ *   DELETE sessions/{id}            sign out one other device
+ *   POST   sessions/end-others      sign out every other device
+ *   POST   deletion-code            emails a 6-digit code
+ *   DELETE (account)                { code } closes the account
  */
 
 import { useState, useEffect } from "react";
 import { Monitor, Smartphone, Trash, LogOutIcon, Loader2 } from "lucide-react";
 import { toast } from "sonner";
+import { formatDistanceToNow } from "date-fns";
 import { useAuth } from "@/context/AuthContext";
+
+const ACCOUNT_URL = "https://api.creativeklux.com/api/creativeklux-userend/account";
+
+/** Call an account endpoint; resolves to the JSON body, throws with the server's message. */
+async function accountRequest(path, token, { method = "GET", body } = {}) {
+  const res = await fetch(`${ACCOUNT_URL}${path}`, {
+    method,
+    headers: {
+      Accept: "application/json",
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const firstError = data?.errors && Object.values(data.errors)[0]?.[0];
+    throw new Error(data?.message && data.message !== "Validation failed" ? data.message : firstError || `Request failed (${res.status})`);
+  }
+  return data;
+}
+
+/** "Active 5 minutes ago", or nothing when the date is missing. */
+const activeAgo = (iso) => {
+  if (!iso) return null;
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? null : `Active ${formatDistanceToNow(d, { addSuffix: true })}`;
+};
 
 // Pull a hosted URL out of the gallery upload response (field name varies).
 const pickUploadedUrl = (res) => {
@@ -48,9 +82,16 @@ export default function AccountSettings() {
 
   // ── SESSIONS STATE ────────────────────────────────────
   const [sessions, setSessions] = useState([]);
+  const [sessionsLoading, setSessionsLoading] = useState(true);
+  const [endingId, setEndingId] = useState(null);
+  const [endingOthers, setEndingOthers] = useState(false);
 
-  // ── UI STATE ──────────────────────────────────────────
+  // ── DELETE ACCOUNT STATE ──────────────────────────────
+  // Two steps: email a code, then type it to confirm.
   const [showConfirmModal, setShowConfirmModal] = useState(false);
+  const [deleteStep, setDeleteStep] = useState("confirm"); // "confirm" | "code"
+  const [deleteCode, setDeleteCode] = useState("");
+  const [sendingCode, setSendingCode] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
   // Seed the editable fields when a (different) user loads — e.g. on a hard
@@ -66,21 +107,23 @@ export default function AccountSettings() {
   }
 
   // ── FETCH SESSIONS ────────────────────────────────────
-  // TODO(endpoint): replace with the real userend sessions endpoint.
   useEffect(() => {
-    const fetchSessions = async () => {
-      try {
-        const res = await fetch(
-          "https://api.creativeklux.com/api/creativeklux-userend/profile/sessions",
-          { headers: { Authorization: `Bearer ${token}` } },
-        );
-        const data = await res.json();
-        setSessions(data.sessions || []);
-      } catch (err) {
+    if (!token) return;
+    let cancelled = false;
+    accountRequest("/sessions", token)
+      .then((data) => {
+        if (!cancelled) setSessions(Array.isArray(data?.sessions) ? data.sessions : []);
+      })
+      .catch((err) => {
         console.error("❌ Failed to load sessions:", err);
-      }
+        if (!cancelled) toast.error("Couldn't load your active sessions.");
+      })
+      .finally(() => {
+        if (!cancelled) setSessionsLoading(false);
+      });
+    return () => {
+      cancelled = true;
     };
-    if (token) fetchSessions();
   }, [token]);
 
   // ── AVATAR: upload to gallery → keep URL ──────────────
@@ -151,83 +194,122 @@ export default function AccountSettings() {
   };
 
   // ── PASSWORD UPDATE ───────────────────────────────────
-  // TODO(endpoint): wire to the real userend change-password endpoint.
   const handlePasswordUpdate = async () => {
     if (!currentPassword || !newPassword || !confirmPassword) {
       toast.error("Please fill in all password fields.");
       return;
     }
+    if (newPassword.length < 8) {
+      toast.error("The new password must be at least 8 characters.");
+      return;
+    }
     if (newPassword !== confirmPassword) {
-      toast.error("Passwords do not match.");
+      toast.error("The new passwords don't match.");
       return;
     }
 
     setUpdatingPassword(true);
     try {
-      const res = await fetch(
-        `https://api.creativeklux.com/api/creativeklux-userend/profile/${user?.id}`,
-        {
-          method: "PUT",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify({
-            current_password: currentPassword,
-            new_password: newPassword,
-          }),
-        },
-      );
-      if (!res.ok) throw new Error("Failed to update password");
-      toast.success("Password updated.");
+      const data = await accountRequest("/password", token, {
+        method: "PUT",
+        body: { current_password: currentPassword, new_password: newPassword },
+      });
+      toast.success(data?.message || "Password updated.");
       setCurrentPassword("");
       setNewPassword("");
       setConfirmPassword("");
+      // The other devices were signed out with it.
+      setSessions((prev) => prev.filter((s) => s.current));
     } catch (err) {
-      console.error("❌ Password update failed:", err);
-      toast.error("Couldn't update your password. Please try again.");
+      toast.error(err.message || "Couldn't update your password. Please try again.");
     } finally {
       setUpdatingPassword(false);
     }
   };
 
   // ── DELETE ACCOUNT ────────────────────────────────────
-  // TODO(endpoint): wire to the real userend delete-account endpoint.
-  const handleDeleteAccount = async () => {
-    setDeleting(true);
+  const openDeleteModal = () => {
+    setDeleteStep("confirm");
+    setDeleteCode("");
+    setShowConfirmModal(true);
+  };
+
+  const closeDeleteModal = () => {
+    if (deleting || sendingCode) return;
+    setShowConfirmModal(false);
+  };
+
+  // Step 1: email the 6-digit code.
+  const handleSendDeleteCode = async () => {
+    setSendingCode(true);
     try {
-      const res = await fetch(
-        `https://api.creativeklux.com/api/creativeklux-userend/profile/delete/${user?.id}`,
-        { method: "DELETE", headers: { Authorization: `Bearer ${token}` } },
-      );
-      if (!res.ok) throw new Error("Failed to delete account");
-      toast.success("Account deleted.");
-      setTimeout(() => logout(), 1500);
+      await accountRequest("/deletion-code", token, { method: "POST" });
+      setDeleteStep("code");
+      toast.success(`We sent a code to ${email}.`);
     } catch (err) {
-      console.error("❌ Delete account failed:", err);
-      toast.error("Couldn't delete your account. Please try again.");
+      toast.error(err.message || "Couldn't send the code. Please try again.");
     } finally {
-      setDeleting(false);
-      setShowConfirmModal(false);
+      setSendingCode(false);
     }
   };
 
-  // ── TERMINATE SESSION ─────────────────────────────────
-  // TODO(endpoint): wire to the real userend terminate-session endpoint.
-  const handleTerminate = async (id) => {
+  // Step 2: confirm with the code — closes the account and signs out.
+  const handleDeleteAccount = async () => {
+    if (!/^\d{6}$/.test(deleteCode)) {
+      toast.error("Enter the 6-digit code from your email.");
+      return;
+    }
+    setDeleting(true);
     try {
-      const res = await fetch(
-        `https://api.creativeklux.com/api/creativeklux-userend/profile/sessions/${id}`,
-        { method: "DELETE", headers: { Authorization: `Bearer ${token}` } },
-      );
-      if (!res.ok) throw new Error("Failed to terminate session");
-      setSessions((prev) => prev.filter((s) => s.id !== id));
-      toast.success("Session ended.");
+      const res = await fetch(ACCOUNT_URL, {
+        method: "DELETE",
+        headers: {
+          Accept: "application/json",
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ code: deleteCode }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data?.message || "Couldn't delete your account.");
+      toast.success(data?.message || "Your account has been closed.");
+      setShowConfirmModal(false);
+      setTimeout(() => logout(), 1500);
     } catch (err) {
-      console.error("❌ Terminate session failed:", err);
-      toast.error("Failed to terminate session.");
+      toast.error(err.message || "Couldn't delete your account. Please try again.");
+    } finally {
+      setDeleting(false);
     }
   };
+
+  // ── END SESSIONS ──────────────────────────────────────
+  const handleTerminate = async (id) => {
+    setEndingId(id);
+    try {
+      await accountRequest(`/sessions/${id}`, token, { method: "DELETE" });
+      setSessions((prev) => prev.filter((s) => s.id !== id));
+      toast.success("Signed out of that device.");
+    } catch (err) {
+      toast.error(err.message || "Couldn't end that session.");
+    } finally {
+      setEndingId(null);
+    }
+  };
+
+  const handleEndOthers = async () => {
+    setEndingOthers(true);
+    try {
+      const data = await accountRequest("/sessions/end-others", token, { method: "POST" });
+      setSessions((prev) => prev.filter((s) => s.current));
+      toast.success(data?.message || "Signed out of all other devices.");
+    } catch (err) {
+      toast.error(err.message || "Couldn't sign out the other devices.");
+    } finally {
+      setEndingOthers(false);
+    }
+  };
+
+  const otherSessions = sessions.filter((s) => !s.current).length;
 
   // ── AVATAR INITIALS ───────────────────────────────────
   const initials = name
@@ -386,16 +468,37 @@ export default function AccountSettings() {
             {updatingPassword && <Loader2 className="w-4 h-4 animate-spin" />}
             Update password
           </button>
+          <p className="mt-2 text-xs text-gray-400">
+            Updating your password signs you out of your other devices. Signed up with Google? Use Forgot password on the sign-in page to set one first.
+          </p>
         </div>
       </div>
 
       {/* ── SESSIONS ────────────────────────────────── */}
       <div className="bg-surface border border-gray-200 rounded-xl p-6 space-y-4">
-        <p className="text-xs font-medium text-gray-400 uppercase tracking-widest">
-          Active sessions
-        </p>
+        <div className="flex items-center justify-between gap-3">
+          <p className="text-xs font-medium text-gray-400 uppercase tracking-widest">
+            Active sessions
+          </p>
+          {otherSessions > 0 && (
+            <button
+              onClick={handleEndOthers}
+              disabled={endingOthers}
+              className="inline-flex items-center gap-1.5 text-xs text-red-500 border border-red-200 rounded-lg px-3 py-1.5 hover:bg-red-50 cursor-pointer transition-colors disabled:opacity-50"
+            >
+              {endingOthers && <Loader2 className="w-3 h-3 animate-spin" />}
+              Sign out all other devices
+            </button>
+          )}
+        </div>
 
-        {sessions.length === 0 && (
+        {sessionsLoading && (
+          <div className="flex items-center gap-2 text-sm text-gray-400">
+            <Loader2 className="w-4 h-4 animate-spin" /> Loading sessions…
+          </div>
+        )}
+
+        {!sessionsLoading && sessions.length === 0 && (
           <p className="text-sm text-gray-400">No active sessions found.</p>
         )}
 
@@ -406,7 +509,7 @@ export default function AccountSettings() {
               className="flex items-center gap-3 bg-gray-50 rounded-lg px-3 py-3"
             >
               <div className="w-8 h-8 rounded-full bg-surface border border-gray-200 flex items-center justify-center shrink-0">
-                {s.device?.includes("iPhone") ? (
+                {s.mobile ? (
                   <Smartphone size={13} className="text-gray-500" />
                 ) : (
                   <Monitor size={13} className="text-gray-500" />
@@ -423,16 +526,18 @@ export default function AccountSettings() {
                   )}
                 </p>
                 <p className="text-xs text-gray-500 truncate">
-                  {s.browser} · {s.location}
+                  {[s.browser, s.location, activeAgo(s.last_used_at)].filter(Boolean).join(" · ")}
                 </p>
               </div>
 
               {!s.current && (
                 <button
                   onClick={() => handleTerminate(s.id)}
-                  className="text-xs text-red-500 border border-red-200 rounded-lg px-3 py-1.5 hover:bg-red-50 transition-colors shrink-0"
+                  disabled={endingId === s.id}
+                  className="inline-flex items-center gap-1.5 text-xs text-red-500 border border-red-200 rounded-lg px-3 py-1.5 hover:bg-red-50 cursor-pointer transition-colors shrink-0 disabled:opacity-50"
                 >
-                  End
+                  {endingId === s.id && <Loader2 className="w-3 h-3 animate-spin" />}
+                  Sign out
                 </button>
               )}
             </div>
@@ -451,7 +556,7 @@ export default function AccountSettings() {
         </button>
 
         <button
-          onClick={() => setShowConfirmModal(true)}
+          onClick={openDeleteModal}
           className="flex items-center gap-1.5 text-sm text-red-500 border border-red-200 px-4 py-2 rounded-lg hover:bg-red-50 cursor-pointer transition-colors"
         >
           <Trash size={13} />
@@ -466,26 +571,64 @@ export default function AccountSettings() {
             <h3 className="text-base font-medium text-gray-900">
               Delete your account?
             </h3>
-            <p className="text-sm text-gray-500 leading-relaxed">
-              This will permanently remove your account and all associated data.
-              This action cannot be undone.
-            </p>
+            {deleteStep === "confirm" ? (
+              <p className="text-sm text-gray-500 leading-relaxed">
+                Your account will be closed and you&apos;ll be signed out everywhere.
+                This can&apos;t be undone. To confirm, we&apos;ll email a 6-digit code to{" "}
+                <span className="font-medium text-gray-700">{email}</span>.
+              </p>
+            ) : (
+              <div className="space-y-2">
+                <p className="text-sm text-gray-500 leading-relaxed">
+                  Enter the code we sent to{" "}
+                  <span className="font-medium text-gray-700">{email}</span>. It
+                  expires in 10 minutes.
+                </p>
+                <input
+                  value={deleteCode}
+                  onChange={(e) => setDeleteCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  placeholder="123456"
+                  autoFocus
+                  className="w-full text-center tracking-[0.4em] text-lg font-medium border border-gray-200 rounded-lg px-3 py-2 bg-gray-50 text-gray-900 focus:outline-none focus:border-red-400 transition-colors"
+                />
+                <button
+                  onClick={handleSendDeleteCode}
+                  disabled={sendingCode}
+                  className="text-xs text-gray-500 underline hover:text-gray-700 cursor-pointer disabled:opacity-50"
+                >
+                  {sendingCode ? "Sending…" : "Send a new code"}
+                </button>
+              </div>
+            )}
             <div className="flex gap-2 justify-end pt-1">
               <button
-                onClick={() => setShowConfirmModal(false)}
-                disabled={deleting}
-                className="text-sm text-gray-700 border border-gray-300 px-4 py-2 rounded-lg hover:bg-gray-50 transition-colors disabled:opacity-50"
+                onClick={closeDeleteModal}
+                disabled={deleting || sendingCode}
+                className="text-sm text-gray-700 border border-gray-300 px-4 py-2 rounded-lg hover:bg-gray-50 cursor-pointer transition-colors disabled:opacity-50"
               >
                 Cancel
               </button>
-              <button
-                onClick={handleDeleteAccount}
-                disabled={deleting}
-                className="inline-flex items-center gap-2 text-sm text-white bg-red-500 px-4 py-2 rounded-lg hover:bg-red-600 transition-colors disabled:opacity-50"
-              >
-                {deleting && <Loader2 className="w-4 h-4 animate-spin" />}
-                Delete account
-              </button>
+              {deleteStep === "confirm" ? (
+                <button
+                  onClick={handleSendDeleteCode}
+                  disabled={sendingCode}
+                  className="inline-flex items-center gap-2 text-sm text-white bg-red-500 px-4 py-2 rounded-lg hover:bg-red-600 cursor-pointer transition-colors disabled:opacity-50"
+                >
+                  {sendingCode && <Loader2 className="w-4 h-4 animate-spin" />}
+                  Email me a code
+                </button>
+              ) : (
+                <button
+                  onClick={handleDeleteAccount}
+                  disabled={deleting || deleteCode.length !== 6}
+                  className="inline-flex items-center gap-2 text-sm text-white bg-red-500 px-4 py-2 rounded-lg hover:bg-red-600 cursor-pointer transition-colors disabled:opacity-50"
+                >
+                  {deleting && <Loader2 className="w-4 h-4 animate-spin" />}
+                  Delete account
+                </button>
+              )}
             </div>
           </div>
         </div>

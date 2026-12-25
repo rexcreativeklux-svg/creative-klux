@@ -12,6 +12,7 @@
 import { useRef, useState } from "react";
 import { Bookmark, Download, HardDrive, Mail, Trash2 } from "lucide-react";
 import { toast } from "sonner";
+import { saveToDrive } from "@/(lib)/driveApi";
 import ConfirmDialog from "@/app/(components)/ConfirmDialog";
 import {
   downloadImageUrl,
@@ -180,7 +181,19 @@ export default function ResultsBulkBar({
             label: "Save to Drive",
             icon: HardDrive,
             disabled: files.length === 0,
-            onClick: () => toast.info("Save to Drive is coming soon."),
+            onClick: async () => {
+              setBusy(true);
+              try {
+                await saveToDrive(
+                  files.map(({ url, type }, index) => ({
+                    url,
+                    name: `${filePrefix}-${index + 1}.${galleryFileMeta(url, type).ext}`,
+                  })),
+                );
+              } finally {
+                setBusy(false);
+              }
+            },
           },
           {
             label: "Download",

@@ -24,6 +24,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { toast } from "sonner";
+import { saveToDrive } from "@/(lib)/driveApi";
 import BulkActionBar from "@/app/(components)/bulk/BulkActionBar";
 import ConfirmDialog from "@/app/(components)/ConfirmDialog";
 import {
@@ -178,7 +179,24 @@ export default function ChatDesignsBulkBar({
           {
             label: "Save to Drive",
             icon: HardDrive,
-            onClick: () => toast.info("Save to Drive is coming soon."),
+            onClick: async () => {
+              setBusy(true);
+              try {
+                const exts = new Map();
+                await saveToDrive(
+                  selected.map((v, index) => ({
+                    name: () => `${count > 1 ? `${index + 1}-` : ""}${fileSlugOf(v)}.${exts.get(index) || "png"}`,
+                    load: async () => {
+                      const { blob, ext } = await withFileTimeout(variationToFile(v));
+                      exts.set(index, ext);
+                      return blob;
+                    },
+                  })),
+                );
+              } finally {
+                setBusy(false);
+              }
+            },
           },
           {
             label: "Download",

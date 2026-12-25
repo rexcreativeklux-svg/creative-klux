@@ -23,6 +23,9 @@ import MembersTab from "./components/MembersTab";
 import AllocationTab from "./components/AllocationTab";
 import IntegrationsTab from "./components/IntegrationsTab";
 import AiKeysTab from "./components/AiKeysTab";
+import SecurityTab from "./components/SecurityTab";
+import BrandSkillsTab from "./components/BrandSkillsTab";
+import ConfigTab from "./components/ConfigTab";
 
 // useSearchParams needs a Suspense boundary on a statically rendered page.
 export default function ManageBrandPage() {
@@ -64,6 +67,12 @@ function ManageBrandContent() {
         return <IntegrationsTab />;
       case "aiKeys":
         return <AiKeysTab key={activeBrandId} brandId={activeBrandId} />;
+      case "security":
+        return <SecurityTab key={activeBrandId} brandId={activeBrandId} />;
+      case "skills":
+        return <BrandSkillsTab key={activeBrandId} brandId={activeBrandId} />;
+      case "config":
+        return <ConfigTab key={activeBrandId} brandId={activeBrandId} />;
       case "comingSoon":
         return (
           <ComingSoon

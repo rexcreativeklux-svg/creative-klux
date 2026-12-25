@@ -3,8 +3,9 @@ import { ArrowLeft, UploadCloud, Search, Loader2 } from "lucide-react";
 
 // "Create a background" (Custom Background) — opened from the AI Backgrounds
 // panel. Three modes: Image (inspiration upload / Pexels search), Assisted
-// (subject-on + details chips), and Manual (free prompt). Generation itself is
-// a placeholder (onGenerate) until an AI background service is wired.
+// (subject-on + details chips), and Manual (free prompt). Assisted and Manual
+// call onGenerate(description), which makes the background with the image AI
+// (Magic Studio text_to_image) and applies it; `generating` shows the wait.
 
 const TABS = [
   { id: "image", label: "Image" },
@@ -64,17 +65,18 @@ const Chip = ({ label, onClick }) => (
   </button>
 );
 
-const GenerateButton = ({ disabled, onClick }) => (
+const GenerateButton = ({ disabled, onClick, generating = false }) => (
   <button
     onClick={onClick}
     disabled={disabled}
-    className="w-full py-3 rounded-xl font-semibold text-white bg-violet-600 hover:bg-violet-700 disabled:bg-violet-200 disabled:cursor-not-allowed transition-colors cursor-pointer"
+    className="w-full flex items-center justify-center gap-2 py-3 rounded-xl font-semibold text-white bg-violet-600 hover:bg-violet-700 disabled:bg-violet-200 disabled:cursor-not-allowed transition-colors cursor-pointer"
   >
-    Generate images
+    {generating && <Loader2 className="w-4 h-4 animate-spin" />}
+    {generating ? "Creating your background…" : "Generate background"}
   </button>
 );
 
-export default function CustomBackgroundPanel({ onBack, onApply, onGenerate }) {
+export default function CustomBackgroundPanel({ onBack, onApply, onGenerate, generating = false }) {
   const [tab, setTab] = useState("image");
 
   // Image tab
@@ -291,7 +293,8 @@ export default function CustomBackgroundPanel({ onBack, onApply, onGenerate }) {
             </div>
 
             <GenerateButton
-              disabled={!surface.trim() && !details.trim()}
+              disabled={generating || (!surface.trim() && !details.trim())}
+              generating={generating}
               onClick={() => onGenerate(assistedPrompt())}
             />
           </div>
@@ -310,7 +313,8 @@ export default function CustomBackgroundPanel({ onBack, onApply, onGenerate }) {
               className="w-full min-h-[120px] px-4 py-3 rounded-xl border border-gray-200 text-sm text-gray-700 outline-none focus:border-violet-400 resize-none"
             />
             <GenerateButton
-              disabled={!prompt.trim()}
+              disabled={generating || !prompt.trim()}
+              generating={generating}
               onClick={() => onGenerate(prompt.trim())}
             />
           </div>

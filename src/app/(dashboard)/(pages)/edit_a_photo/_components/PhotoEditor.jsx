@@ -21,12 +21,6 @@ import {
   disposeSegmentationWorker,
 } from "@/(lib)/ai-engine/tasks/removeBackground";
 import {
-  generateProductPhoto,
-  pickGeneratedUrl,
-  TOOL_ENUM,
-  QUALITY_ENUM,
-} from "@/(lib)/product-studio-api";
-import {
   X,
   Undo,
   Plus,
@@ -57,7 +51,9 @@ import {
   Search,
 } from "lucide-react";
 import { toast } from "sonner";
+import { useRouter } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
+import { generateImage, editImage, EDIT_PROMPTS } from "@/(lib)/aiImageTools";
 import { brandedFileName } from "@/utils/downloadName";
 import { studioPresetById, BATCH_IMAGES_KEY } from "../../product-studio/studioPresets";
 import { productBounds, cropToBounds } from "../../product-studio/trimCutout";
@@ -2389,6 +2385,11 @@ export default function PhotoEditor({ mode, onClose, initialImageUrl, initialPre
   const [selected, setSelected] = useState(!!initialImageUrl && !studioPreset);
   const [aiPrompt, setAiPrompt] = useState("");
   const [applyingAi, setApplyingAi] = useState(false);
+  // Insert › "Generate an image with AI" and Backgrounds › Create a background.
+  const [aiImagePrompt, setAiImagePrompt] = useState("");
+  const [generatingImage, setGeneratingImage] = useState(false);
+  const [generatingBg, setGeneratingBg] = useState(false);
+  const router = useRouter();
   const [expandedPanel, setExpandedPanel] = useState(null);
   // Magic Eraser quick tool — opens a self-contained brush-and-inpaint overlay.
   const [magicEraserOpen, setMagicEraserOpen] = useState(false);
@@ -2918,7 +2919,7 @@ export default function PhotoEditor({ mode, onClose, initialImageUrl, initialPre
       setActiveTool((t) => (t === id ? null : id));
       return;
     }
-    toast.info("This tool is coming soon.");
+    // Every tool in topTools is handled above; an unknown id does nothing.
   };
 
   // Brand it: drop the active brand's logo as a layer.
@@ -4689,7 +4690,7 @@ export default function PhotoEditor({ mode, onClose, initialImageUrl, initialPre
     if (/^https?:/i.test(src)) return src;
 
     const blob = await fetch(src).then((r) => r.blob());
-    const file = new File([blob], `photo-editor-${Date.now()}.png`, {
+    const file = new File([blob], "photo-editor.png", {
       type: blob.type || "image/png",
     });
     const res = await uploadMedia(file);
@@ -4709,33 +4710,21 @@ export default function PhotoEditor({ mode, onClose, initialImageUrl, initialPre
    * above it are untouched — same contract as Magic Eraser, and undoable for the
    * same reason.
    */
-  const handleAiApply = async () => {
-    const prompt = aiPrompt.trim();
-    if (!prompt || !displayImage || applyingAi) return;
+  /**
+   * One AI edit of the base photo — the prompt bar, Retouch and anything else
+   * that changes the picture itself. The result becomes the new base photo.
+   */
+  const applyAiEdit = async (prompt, { working = "Applying your change…", done = "Change applied" } = {}) => {
+    if (!prompt || !displayImage || applyingAi) return false;
 
     setApplyingAi(true);
-    const t = toast.loading("Applying your change…");
+    const t = toast.loading(working);
     try {
       const imageUrl = await hostedImageUrl(displayImage);
-
-      const result = await generateProductPhoto({
-        tool: TOOL_ENUM.photo_edit,
-        image_url: imageUrl,
-        prompt,
-        quality: QUALITY_ENUM.Standard,
-        // The editor has its own canvas and Resize controls, so an edit here
-        // must not impose an aspect ratio of its own.
-        size: "original",
-        apply_brand_style: false,
-      });
-      console.log("🎨 [edit_a_photo] AI edit result ←", result);
-
-      const url = pickGeneratedUrl(result);
-      if (!url) throw new Error("That edit came back without an image.");
-
+      const url = await editImage(imageUrl, prompt);
       replaceBasePhoto(url);
-      setAiPrompt("");
-      toast.success("Change applied", { id: t });
+      toast.success(done, { id: t });
+      return true;
     } catch (err) {
       console.error("❌ [edit_a_photo] AI edit failed:", err);
       toast.dismiss(t);
@@ -4744,8 +4733,116 @@ export default function PhotoEditor({ mode, onClose, initialImageUrl, initialPre
       // can't see: the upload, and a 200 that carried no image.
       if (!err?.response)
         toast.error(err?.message || "Couldn't apply that change.");
+      return false;
     } finally {
       setApplyingAi(false);
+    }
+  };
+
+  const handleAiApply = async () => {
+    const ok = await applyAiEdit(aiPrompt.trim());
+    if (ok) setAiPrompt("");
+  };
+
+  const handleRetouch = () => {
+    if (!displayImage) {
+      toast.error("Add a photo first");
+      return;
+    }
+    applyAiEdit(EDIT_PROMPTS.retouch, { working: "Retouching your photo…", done: "Photo retouched" });
+  };
+
+  // The canvas shape, as the ratio the image model understands.
+  const canvasRatio = () => {
+    const r = CANVAS_W / CANVAS_H;
+    if (r > 1.4) return "16:9";
+    if (r < 0.65) return "9:16";
+    if (r < 0.9) return "4:5";
+    return "1:1";
+  };
+
+  // Insert › Generate an image with AI → a new image layer.
+  const handleGenerateImage = async () => {
+    const prompt = aiImagePrompt.trim();
+    if (!prompt || generatingImage) return;
+    setGeneratingImage(true);
+    const t = toast.loading("Making your image…");
+    try {
+      const url = await generateImage(prompt, "1:1");
+      await addImageLayer(url);
+      setAiImagePrompt("");
+      toast.success("Image added to your design", { id: t });
+    } catch (err) {
+      toast.dismiss(t);
+      if (!err?.response) toast.error(err?.message || "Couldn't make that image.");
+    } finally {
+      setGeneratingImage(false);
+    }
+  };
+
+  // Backgrounds › Create a background → the canvas background.
+  const handleGenerateBackground = async (description) => {
+    if (!description || generatingBg) return;
+    setGeneratingBg(true);
+    const t = toast.loading("Creating your background…");
+    try {
+      const url = await generateImage(
+        `Photographic background scene for a product photo: ${description}. Empty foreground space in the centre, ` +
+          "natural depth of field, no people, no text, no logos.",
+        canvasRatio(),
+      );
+      setCanvasBg({ type: "image", src: url });
+      toast.success("Background applied", { id: t });
+    } catch (err) {
+      toast.dismiss(t);
+      if (!err?.response) toast.error(err?.message || "Couldn't create that background.");
+    } finally {
+      setGeneratingBg(false);
+    }
+  };
+
+  // Backgrounds › Save — keep the current image background in the gallery.
+  const handleSaveBackground = async () => {
+    if (canvasBg?.type !== "image" || !canvasBg?.src) {
+      toast.error("Pick or create an image background first");
+      return;
+    }
+    const t = toast.loading("Saving background…");
+    try {
+      const blob = await fetch(proxiedSrc(canvasBg.src)).then((r) => r.blob());
+      const ext = blob.type.includes("jpeg") ? "jpg" : "png";
+      const file = new File([blob], `creativeklux-background.${ext}`, { type: blob.type || "image/png" });
+      await uploadMedia(file);
+      toast.success("Saved to your gallery — find it under Recent uploads", { id: t });
+    } catch (err) {
+      toast.error(err?.message || "Couldn't save the background", { id: t });
+    }
+  };
+
+  // ⋯ menu: Generate video sends the photo to Magic Studio › Image to Video.
+  const handleMenuAction = async (id) => {
+    if (id === "delete") {
+      handleDeleteImage();
+      return;
+    }
+    if (!displayImage) {
+      toast.error("Add a photo first");
+      return;
+    }
+    if (id === "duplicate") {
+      await addImageLayer(displayImage);
+      toast.success("Photo duplicated as a layer");
+      return;
+    }
+    if (id === "video") {
+      const t = toast.loading("Opening Image to Video…");
+      try {
+        const url = await hostedImageUrl(displayImage);
+        toast.dismiss(t);
+        router.push(`/magic-studio/image-to-video?image=${encodeURIComponent(url)}`);
+      } catch (err) {
+        toast.error(err?.message || "Couldn't open Image to Video", { id: t });
+      }
     }
   };
 
@@ -5652,15 +5749,7 @@ export default function PhotoEditor({ mode, onClose, initialImageUrl, initialPre
           userInitial={userInitial}
           userEmail={user?.email}
           userName={user?.name}
-          onMenuAction={(id) => {
-            const labels = {
-              video: "Generate video",
-              duplicate: "Duplicate",
-              template: "Turn into Template",
-              delete: "Delete",
-            };
-            toast(`${labels[id] || id} — coming soon`);
-          }}
+          onMenuAction={handleMenuAction}
           onTogglePanel={() => {
             if (!displayImage) {
               toast.error("Add an image first");
@@ -6643,7 +6732,7 @@ export default function PhotoEditor({ mode, onClose, initialImageUrl, initialPre
                       onDuplicate={
                         isLayer
                           ? () => duplicateLayer(selectedLayer.id)
-                          : () => toast("Duplicate — coming soon")
+                          : () => addImageLayer(displayImage)
                       }
                       onLayersOrder={() => setActiveTool("layers")}
                       onBringFront={
@@ -6664,7 +6753,7 @@ export default function PhotoEditor({ mode, onClose, initialImageUrl, initialPre
                           : openReplace
                       }
                       onEditCutout={openCutout}
-                      onRetouch={() => toast("Retouch — coming soon")}
+                      onRetouch={handleRetouch}
                       hiddenItems={isLayer ? ["retouch"] : []}
                     />
                   );
@@ -7096,17 +7185,32 @@ export default function PhotoEditor({ mode, onClose, initialImageUrl, initialPre
                 ) : (
                   /* ── Category list: AI / upload / recent + category cards ── */
                   <div className="p-4 space-y-5">
-                    <button
-                      onClick={() =>
-                        toast.info("AI image generation is coming soon.")
-                      }
-                      className="w-full flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-semibold text-white cursor-pointer"
-                      style={{
-                        background: "linear-gradient(135deg,#7c3aed,#a855f7)",
-                      }}
-                    >
-                      <Sparkles className="w-4 h-4" /> Generate an image with AI
-                    </button>
+                    <div className="space-y-2">
+                      <textarea
+                        value={aiImagePrompt}
+                        onChange={(e) => setAiImagePrompt(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" && !e.shiftKey) {
+                            e.preventDefault();
+                            handleGenerateImage();
+                          }
+                        }}
+                        rows={2}
+                        placeholder="Describe an image to add, e.g. a sprig of fresh mint on a white plate"
+                        className="w-full resize-none rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-xs text-gray-900 placeholder-gray-400 focus:border-[#7c3aed] focus:outline-none"
+                      />
+                      <button
+                        onClick={handleGenerateImage}
+                        disabled={generatingImage || !aiImagePrompt.trim()}
+                        className="w-full flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-semibold text-white cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                        style={{
+                          background: "linear-gradient(135deg,#7c3aed,#a855f7)",
+                        }}
+                      >
+                        {generatingImage ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
+                        {generatingImage ? "Making your image…" : "Generate an image with AI"}
+                      </button>
+                    </div>
                     <button
                       onClick={() => insertFileRef.current?.click()}
                       className="w-full flex items-center justify-center gap-2 py-3 border-2 border-dashed border-gray-200 rounded-xl text-xs text-gray-500 hover:border-blue-400 hover:text-blue-500 hover:bg-blue-50 cursor-pointer transition-all"
@@ -7249,9 +7353,8 @@ export default function PhotoEditor({ mode, onClose, initialImageUrl, initialPre
                 onApply={(url) => {
                   setCanvasBg({ type: "image", src: url });
                 }}
-                onGenerate={() =>
-                  toast("Background generation — coming soon")
-                }
+                onGenerate={handleGenerateBackground}
+                generating={generatingBg}
               />
             ) : activeTool === "recentuploads" ? (
               <RecentUploadsPanel
@@ -7282,7 +7385,7 @@ export default function PhotoEditor({ mode, onClose, initialImageUrl, initialPre
                   setBgCategory(null);
                 }}
                 onInspiration={() => setActiveTool("custombg")}
-                onSave={() => toast("Saved to your backgrounds — coming soon")}
+                onSave={handleSaveBackground}
               />
             ) : activeTool === "bgimages" ? (
               bgCategory ? (

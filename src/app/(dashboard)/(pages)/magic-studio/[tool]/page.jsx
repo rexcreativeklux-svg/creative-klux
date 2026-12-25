@@ -435,6 +435,7 @@ function MagicToolScreen({ tool, user }) {
           )
         ) : (
           <HistoryLattice
+            pager={history.pager}
             items={visible}
             // Only History is ever waiting on the network. The create canvas is
             // built from what has already arrived, so showing its spinner there

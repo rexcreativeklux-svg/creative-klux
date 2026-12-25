@@ -343,6 +343,7 @@ export default function MagicToolTab({ toolId, insert, editor }) {
 
       {view === "history" ? (
         <MagicHistoryList
+          pager={history.pager}
           items={history.items}
           loading={history.loading}
           generating={waiting}

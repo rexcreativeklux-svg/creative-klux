@@ -1,5 +1,6 @@
 "use client";
 
+import HistoryPager from "@/app/(components)/HistoryPager";
 import React from "react";
 import { Loader2, Play, Trash2, ImageOff } from "lucide-react";
 
@@ -28,6 +29,7 @@ export default function MagicHistoryList({
   onPick,
   onDelete,
   removingId = null,
+  pager = null,
 }) {
   // First load with nothing to show yet — a spinner beats an empty grid that
   // fills in a beat later.
@@ -78,6 +80,8 @@ export default function MagicHistoryList({
           />
         ))}
       </div>
+
+      <HistoryPager pager={pager} compact />
     </div>
   );
 }

@@ -685,6 +685,7 @@ export default function PromptToolModal({
             </div>
           ) : (
             <ProductHistoryGrid
+              pager={history.pager}
               items={history.items}
               loading={history.loading}
               generating={generating}

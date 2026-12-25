@@ -702,6 +702,7 @@ export default function ProductVideoModal({
             </div>
           ) : (
             <ProductHistoryGrid
+              pager={history.pager}
               items={history.items}
               loading={history.loading}
               generating={waiting}

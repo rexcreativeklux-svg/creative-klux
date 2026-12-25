@@ -18,6 +18,7 @@
  * modal keeps its session-result canvas for those and doesn't mount this grid.
  */
 
+import HistoryPager from "@/app/(components)/HistoryPager";
 import { useState } from "react";
 import { Loader2, MoreHorizontal, Play, Check } from "lucide-react";
 import { toast } from "sonner";
@@ -93,6 +94,7 @@ function SelectionMark({ selected }) {
  *   usual. null (the standalone modal) → nothing is selectable.
  * @param {string[]} [props.selectedUrls=[]] URLs currently selected (drives the ring).
  * @param {(item: object) => void} [props.onToggleSelect] Toggle selection for a tile.
+ * @param {object} [props.pager] useMagicHistory's `pager` — loads older pages under the grid.
  */
 export default function MagicHistoryGrid({
   items,
@@ -108,6 +110,7 @@ export default function MagicHistoryGrid({
   selectableTypes = null,
   selectedUrls = [],
   onToggleSelect,
+  pager = null,
 }) {
   // Whether a given item type may be selected here (gated by the caller's
   // allowedTypes). Text results are never selectable.
@@ -373,6 +376,8 @@ export default function MagicHistoryGrid({
           );
         }}
       />
+
+      <HistoryPager pager={pager} />
 
       {menu && (
         <ResultActionsMenu

@@ -156,7 +156,8 @@ export function AuthProvider({ children }) {
   const API_CREATE_RESELL_URL = `${BASE_URL}/resells`;
   const API_SEND_URL = `${BASE_URL}/brands/import`;
   const API_CREATE_BRAND_URL = `${BASE_URL}/brands`;
-  const API_FETCH_BRAND_URL = `${BASE_URL}/brands`;  const API_FETCH_SOCIAL_ACCOUNTS_URL = `${BASE_URL}/social-accounts`;
+  const API_FETCH_BRAND_URL = `${BASE_URL}/brands`;
+  const API_FETCH_SOCIAL_ACCOUNTS_URL = `${BASE_URL}/social-accounts`;
   const API_FETCH_AD_ACCOUNTS_URL = `${BASE_URL}/ad-accounts`;
   const API_CONNECT_AD_ACCOUNTS_URL = `${BASE_URL}/ad-accounts/connect`;
   const API_DELETE_SOCIAL_ACCOUNT_URL = `${BASE_URL}/social-accounts/disconnect`;
@@ -2687,16 +2688,20 @@ export function AuthProvider({ children }) {
    * formatSessionTitle). `raw` is returned untouched alongside the normalised
    * `items`, which also tolerates a bare array or `{data: []}`.
    *
+   * Paged 20 at a time, most recently active first (backend Dec 23 2026);
+   * `nextPage` is the page to ask for next, or null on the last one.
+   *
    * @param {number|string} [brandId] Defaults to the active brand.
-   * @returns {Promise<{ok: boolean, items: object[], raw?: unknown, message?: string}>}
+   * @param {number} [page=1]
+   * @returns {Promise<{ok: boolean, items: object[], nextPage?: (number|null), total?: (number|null), raw?: unknown, message?: string}>}
    */
   const fetchChatSessions = useCallback(
-    async (brandId = activeBrandId) => {
+    async (brandId = activeBrandId, page = 1) => {
       if (!token) return { ok: false, items: [], message: "Not authenticated" };
       if (!brandId) return { ok: false, items: [], message: "No brand selected" };
 
       try {
-        const res = await authFetch(`${API_CHAT_SESSIONS_URL}/${brandId}`, {
+        const res = await authFetch(`${API_CHAT_SESSIONS_URL}/${brandId}?page=${page}`, {
           method: "GET",
           headers: {
             "Content-Type": "application/json",
@@ -2731,15 +2736,14 @@ export function AuthProvider({ children }) {
               ? data.sessions
               : [];
 
-        // The raw body, plus the exact field names on a row — the card is built
-        // from those five keys, so this is what to check when one goes blank.
-        console.log("📡 [chat sessions] raw:", data);
-        console.log(
-          `📡 [chat sessions] ${items.length} row(s), fields:`,
-          items[0] ? Object.keys(items[0]) : "(none)",
-          items[0] || "",
-        );
-        return { ok: true, items, raw: data };
+        const next = data?.links?.next;
+        return {
+          ok: true,
+          items,
+          nextPage: Number.isInteger(next) ? next : null,
+          total: Number.isFinite(data?.meta?.total) ? data.meta.total : null,
+          raw: data,
+        };
       } catch (err) {
         console.error("fetchChatSessions error:", err);
         return { ok: false, items: [], message: err.message || "Network error" };
@@ -2755,18 +2759,24 @@ export function AuthProvider({ children }) {
    * best-effort pick of the message array so a caller can rehydrate the chat
    * without waiting on the contract being frozen.
    *
+   * Messages come 50 at a time: page 1 is the NEWEST 50, page 2 the 50 before
+   * them, and so on — each page still oldest-to-newest inside, so a chat reads
+   * top to bottom (backend Dec 23 2026). `nextPage` is the page of EARLIER
+   * messages, or null once the start of the chat is loaded.
+   *
    * @param {number|string} sessionId Id from fetchChatSessions.
-   * @returns {Promise<{ok: boolean, messages: object[], raw?: unknown, message?: string}>}
+   * @param {number} [page=1]
+   * @returns {Promise<{ok: boolean, messages: object[], nextPage?: (number|null), raw?: unknown, message?: string}>}
    */
   const fetchChatSession = useCallback(
-    async (sessionId) => {
+    async (sessionId, page = 1) => {
       if (!token)
         return { ok: false, messages: [], message: "Not authenticated" };
       if (!sessionId)
         return { ok: false, messages: [], message: "No session id" };
 
       try {
-        const res = await authFetch(`${API_CHAT_SESSION_URL}/${sessionId}`, {
+        const res = await authFetch(`${API_CHAT_SESSION_URL}/${sessionId}?page=${page}`, {
           method: "GET",
           headers: {
             "Content-Type": "application/json",
@@ -2803,15 +2813,13 @@ export function AuthProvider({ children }) {
                 ? data
                 : [];
 
-        // Still the unpinned half of the contract — this is the log that says
-        // whether normalizeSessionMessages is reading the right keys.
-        console.log("📡 [chat session] raw:", data);
-        console.log(
-          `📡 [chat session] ${messages.length} message(s), fields:`,
-          messages[0] ? Object.keys(messages[0]) : "(none)",
-          messages[0] || "",
-        );
-        return { ok: true, messages, raw: data };
+        const next = data?.links?.next;
+        return {
+          ok: true,
+          messages,
+          nextPage: Number.isInteger(next) ? next : null,
+          raw: data,
+        };
       } catch (err) {
         console.error("fetchChatSession error:", err);
         return {

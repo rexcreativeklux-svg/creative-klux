@@ -22,6 +22,7 @@
  * one, and the grid visibly thickens in the middle.
  */
 
+import HistoryPager from "@/app/(components)/HistoryPager";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Copy,
@@ -374,6 +375,7 @@ export default function HistoryLattice({
   removingId = null,
   emptyHint,
   selection = null,
+  pager = null,
 }) {
   // The gallery uploader, for Save to gallery. Read from context rather than
   // taken as a prop: this lattice is rendered by the tool page AND is about to
@@ -795,6 +797,8 @@ export default function HistoryLattice({
           </div>
         ))}
       </div>
+
+      <HistoryPager pager={pager} />
 
       {menu && (
         <ResultActionsMenu

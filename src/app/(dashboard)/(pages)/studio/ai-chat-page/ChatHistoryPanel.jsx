@@ -1,5 +1,6 @@
 "use client";
 
+import HistoryPager from "@/app/(components)/HistoryPager";
 import React from "react";
 import { X, RotateCw, MessageSquare, CheckCircle2 } from "lucide-react";
 import {
@@ -28,6 +29,8 @@ export default function ChatHistoryPanel({
   openingId = null,
   onSelect,
   onRefresh,
+  pager = null,
+  total = null,
   accent = { color: "#60a5fa", colorRgb: "96,165,250" },
 }) {
   if (!open) return null;
@@ -75,7 +78,7 @@ export default function ChatHistoryPanel({
           {!loading && sessions.length > 0 && (
             <span style={{ color: "var(--color-gray-400)", fontWeight: 500 }}>
               {" "}
-              ({sessions.length})
+              ({total ?? sessions.length})
             </span>
           )}
         </p>
@@ -242,6 +245,7 @@ export default function ChatHistoryPanel({
                 </button>
               );
             })}
+            <HistoryPager pager={pager} compact />
           </div>
         )}
       </div>

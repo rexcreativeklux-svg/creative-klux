@@ -17,13 +17,13 @@ import RecommendedImagesSection from "@/app/(components)/RecommendedImagesSectio
 import ImportedBrandImagesSection from "@/app/(components)/ImportedBrandImagesSection";
 import OptionChip from "./OptionChip";
 
-import TextToImageTab from "../../old-studio/designer-creatives/create/tabs/text-to-image/page";
-import TextToAudioTab from "../../old-studio/designer-creatives/create/tabs/text-to-audio/page";
-import TextToVideoTab from "../../old-studio/designer-creatives/create/tabs/text-to-video/page";
-import ImageToVariationsTab from "../../old-studio/designer-creatives/create/tabs/image-to-variations/page";
-import ScriptToVoiceoverToVideoTab from "../../old-studio/designer-creatives/create/tabs/script-to-voiceover/page";
-import AudioToTextTab from "../../old-studio/ai-studio/create/audio-to-text/page";
-import PersonaBasedGeneratorTab from "../../old-studio/designer-creatives/create/tabs/persona-based-generator/page";
+import TextToImageTab from "./packaging-tabs/text-to-image";
+import TextToAudioTab from "./packaging-tabs/text-to-audio";
+import TextToVideoTab from "./packaging-tabs/text-to-video";
+import ImageToVariationsTab from "./packaging-tabs/image-to-variations";
+import ScriptToVoiceoverToVideoTab from "./packaging-tabs/script-to-voiceover";
+import AudioToTextTab from "./packaging-tabs/audio-to-text";
+import PersonaBasedGeneratorTab from "./packaging-tabs/persona-based-generator";
 
 // ── constants ─────────────────────────────────────────────────────────────────
 

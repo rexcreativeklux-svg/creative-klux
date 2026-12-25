@@ -88,6 +88,13 @@ const nextConfig = {
   // trips those lint errors silently gets no memoization — which is why they're
   // worth fixing rather than muting.
   reactCompiler: true,
+  // Strip console.log / info / debug from production bundles. Hundreds of them
+  // print raw API responses (tokens, emails, brand data) into every user's
+  // browser console. console.error and console.warn stay — they are how a real
+  // failure gets reported. `next dev` is untouched, so debugging still works.
+  compiler: {
+    removeConsole: process.env.NODE_ENV === 'production' ? { exclude: ['error', 'warn'] } : false,
+  },
   // Next 16 runs Turbopack by default. An empty config opts in explicitly and
   // silences the "webpack config with no turbopack config" error. The engine
   // imports only `onnxruntime-web` (a browser package) and loads the ORT WASM

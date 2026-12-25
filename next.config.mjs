@@ -23,6 +23,8 @@ const nextConfig = {
       { source: '/ads-publishing', destination: '/ads-content/publishing', permanent: false },
       { source: '/ads-calendar', destination: '/ads-content/calendar', permanent: false },
       { source: '/ads-analytics', destination: '/ads-content/analytics', permanent: false },
+      // Team members are per brand now — Brand Settings › Members.
+      { source: '/team', destination: '/brand/manage?tab=members', permanent: false },
     ];
   },
   // Public SmartLink pages live at app.creativeklux.com/sl/{slug} (the

@@ -37,19 +37,6 @@ import {
 export const RECENTS_LIMIT = 3;
 
 /**
- * Say out loud that a control is waiting on the backend.
- *
- * Every Copilot surface has some of these (opening a copilot, folders, sharing,
- * rename, settings), and they should all answer the same way — a control that
- * silently does nothing reads as broken, and the user clicks it twice before
- * giving up. Lives here beside the mock data so it disappears with it.
- *
- * @param {string} label What is missing, capitalised ("Folders", "Sharing").
- */
-export const notifyPending = (label) =>
-  toast(`${label} lands with the Copilot backend.`);
-
-/**
  * Report a failed write in the SERVER'S OWN WORDS.
  *
  * ⚠️ THE SERVER'S SENTENCE IS THE HEADLINE, not ours. "Unknown integration

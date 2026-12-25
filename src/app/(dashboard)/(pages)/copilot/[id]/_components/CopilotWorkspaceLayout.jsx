@@ -34,7 +34,8 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
+import { SETTINGS_NAV } from "./settings/settingsNav";
 import {
   PanelLeftClose,
   PanelLeftOpen,
@@ -96,7 +97,13 @@ export default function CopilotWorkspaceLayout({ copilot, children }) {
   // Where the settings sheet should open, or null for closed — one piece of
   // state for both "is it open" and "on what", so the two cannot disagree. A
   // fresh object per open is what re-seeds the sheet; see CopilotSettingsModal.
-  const [settings, setSettings] = useState(null);
+  // ?settings=<panel> opens the sheet on that panel — how the ⋯ menu's
+  // "Copilot settings" and "Rename" reach it from the copilot lists.
+  const searchParams = useSearchParams();
+  const requestedPanel = searchParams.get("settings");
+  const [settings, setSettings] = useState(() =>
+    SETTINGS_NAV.some((item) => item.id === requestedPanel) ? { panel: requestedPanel } : null,
+  );
 
   const base = `/copilot/${copilot.id}`;
 
@@ -410,6 +417,7 @@ export default function CopilotWorkspaceLayout({ copilot, children }) {
         onClose={() => setFooterDialog(null)}
       />
       <FeedbackModal
+        copilotId={copilot.id}
         isOpen={footerDialog?.kind === "feedback"}
         onClose={() => setFooterDialog(null)}
       />

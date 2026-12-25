@@ -27,7 +27,6 @@ import { ArrowRight, Plus, MessageSquarePlus, LayoutGrid, Upload } from "lucide-
 
 import {
   useCopilots,
-  notifyPending,
   newConversationId,
 } from "../../_data/copilots";
 import PlatformPageModal from "@/app/(components)/integrations/PlatformPageModal";
@@ -275,6 +274,7 @@ export default function CopilotPlugins() {
       />
       <SkillsModal isOpen={dialog === "skills"} onClose={() => setDialog(null)} />
       <UploadSkillModal
+        copilot={copilot}
         isOpen={dialog === "upload"}
         onClose={() => setDialog(null)}
         onAskChat={() => openInChat(CREATE_SKILL_PROMPT)}

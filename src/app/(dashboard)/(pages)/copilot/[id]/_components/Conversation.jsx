@@ -282,9 +282,14 @@ export default function Conversation({
     answer(text, reply.id);
   };
 
-  const send = () => {
-    const text = draft.trim();
-    if (!text) return;
+  const send = (imageUrls = []) => {
+    const typed = draft.trim();
+    if (!typed) return;
+    // Attached pictures go to the copilot as links it can pass to its tools
+    // (use this photo in a design, post this image…), and stay in the thread.
+    const text = imageUrls.length
+      ? `${typed}\n\nAttached image${imageUrls.length > 1 ? "s" : ""}:\n${imageUrls.map((u) => `- ${u}`).join("\n")}`
+      : typed;
     const [asked, reply] = turn(text, messages.length);
     setMessages((prev) => [...prev, asked, reply]);
     setDraft("");
@@ -362,6 +367,7 @@ export default function Conversation({
       value={draft}
       onChange={setDraft}
       onSubmit={send}
+      allowAttachments
       rows={started ? 1 : 3}
       placeholder={`Tell ${copilot.name} what you want to do`}
       sendLabel="Send message"

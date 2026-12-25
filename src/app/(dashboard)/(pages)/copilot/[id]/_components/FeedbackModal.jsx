@@ -9,20 +9,20 @@
  * into homework. Send stays disabled until a face is picked so the button says
  * what is missing before it is pressed.
  *
- * ⚠️ UI ONLY. Nothing is transmitted — see notifyPending. The rating values are
- * already stable slugs ("bad" … "love"), so wiring this up is one POST of
- * `{ rating, note }` and nothing here has to change shape.
+ * Sent with POST copilot/feedback (emailed to support with who sent it).
  *
  * @param {Object} props
  * @param {boolean} props.isOpen
  * @param {() => void} props.onClose
+ * @param {string|number} [props.copilotId] Which copilot the feedback is about.
  */
 
 import { useState } from "react";
 import { ThumbsDown, Frown, Meh, SmilePlus, Heart, Send } from "lucide-react";
 import ResponsiveModal from "@/app/(components)/ui/ResponsiveModal";
 import ModalCloseButton from "@/app/(components)/ui/ModalCloseButton";
-import { notifyPending } from "../../_data/copilots";
+import { toast } from "sonner";
+import { sendFeedback } from "../../_data/copilotApi";
 
 /**
  * Worst to best, left to right — the order is the scale, so the row reads as
@@ -37,9 +37,10 @@ const RATINGS = [
   { value: "love", label: "Love it", icon: Heart },
 ];
 
-export default function FeedbackModal({ isOpen, onClose }) {
+export default function FeedbackModal({ isOpen, onClose, copilotId = null }) {
   const [rating, setRating] = useState(null);
   const [note, setNote] = useState("");
+  const [sending, setSending] = useState(false);
 
   // Clear on the way out, so reopening asks the question fresh instead of
   // showing a half-written answer from a session the user abandoned.
@@ -49,9 +50,18 @@ export default function FeedbackModal({ isOpen, onClose }) {
     setNote("");
   };
 
-  const send = () => {
-    notifyPending("Your feedback");
-    close();
+  const send = async () => {
+    if (!rating || sending) return;
+    setSending(true);
+    try {
+      await sendFeedback({ rating, note: note.trim(), copilotId });
+      toast.success("Thanks — your feedback was sent.");
+      close();
+    } catch (err) {
+      toast.error(err?.response?.data?.message || "Couldn't send your feedback. Please try again.");
+    } finally {
+      setSending(false);
+    }
   };
 
   // hideHeader: the heading here is a question, set larger than the standard
@@ -118,7 +128,7 @@ export default function FeedbackModal({ isOpen, onClose }) {
           buttons would break the full-width block the layout is built on. */}
       <button
         onClick={send}
-        disabled={!rating}
+        disabled={!rating || sending}
         className={`mt-4 flex w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-medium transition-colors ${
           rating
             ? "bg-gray-900 text-surface hover:bg-gray-800 cursor-pointer"

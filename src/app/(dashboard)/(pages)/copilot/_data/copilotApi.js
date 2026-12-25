@@ -280,3 +280,24 @@ export function describeApiError(error) {
 
   return { status, detail, fields, text: parts.join(" — ") };
 }
+
+/**
+ * "Leave feedback" — emailed to support with who sent it (backend Dec 25 2026).
+ * @param {{ rating: "bad"|"poor"|"okay"|"good"|"love", note?: string, copilotId?: (string|number|null) }} args
+ */
+export async function sendFeedback({ rating, note = "", copilotId = null }) {
+  const body = { rating, note };
+  if (copilotId != null) body.copilot_id = copilotId;
+  const res = await api.post(`${COPILOT_API_BASE}/copilot/feedback`, body);
+  return res.data;
+}
+
+/**
+ * "Request a connector" — emailed to support (backend Dec 25 2026).
+ * @param {{ service: string, docs?: string, usage?: string }} args
+ */
+export async function requestConnector({ service, docs = "", usage = "" }) {
+  const res = await api.post(`${COPILOT_API_BASE}/copilot/connector-requests`, { service, docs, usage });
+  return res.data;
+}
+

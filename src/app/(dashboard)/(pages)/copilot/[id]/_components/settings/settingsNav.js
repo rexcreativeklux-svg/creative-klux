@@ -24,7 +24,6 @@ import {
   Coins,
   Sparkles,
   MessageCircleMore,
-  ShieldCheck,
   Code2,
 } from "lucide-react";
 import GeneralPanel from "./GeneralPanel";
@@ -32,7 +31,6 @@ import SharingPanel from "./SharingPanel";
 import CreditUsagePanel from "./CreditUsagePanel";
 import PersonalizationPanel from "./PersonalizationPanel";
 import ChannelsPanel from "./ChannelsPanel";
-import SecurityPanel from "./SecurityPanel";
 import DeveloperPanel from "./DeveloperPanel";
 
 export const SETTINGS_NAV = [
@@ -51,7 +49,6 @@ export const SETTINGS_NAV = [
     Icon: MessageCircleMore,
     Panel: ChannelsPanel,
   },
-  { id: "security", label: "Security", Icon: ShieldCheck, Panel: SecurityPanel },
   { id: "developer", label: "Developer", Icon: Code2, Panel: DeveloperPanel },
 ];
 

@@ -35,7 +35,6 @@ import {
   toggleFavorite,
   cloneCopilot,
   removeCopilot,
-  notifyPending,
   reportFailure,
 } from "../_data/copilots";
 
@@ -51,6 +50,14 @@ const run = (promise, done, failed) =>
   Promise.resolve(promise)
     .then(() => toast.success(done))
     .catch((err) => reportFailure(err, failed));
+
+/**
+ * Open a copilot's settings sheet on a panel. The workspace reads ?settings=
+ * when it mounts (see CopilotWorkspaceLayout), so this works from any list.
+ */
+const openSettings = (id, panel) => {
+  window.location.assign(`/copilot/${id}?settings=${panel}`);
+};
 
 /**
  * @param {Object} copilot A row from ../_data/copilots.
@@ -79,13 +86,21 @@ export function buildCopilotActions(copilot, { onRename } = {}) {
           "Couldn't update favorites",
         ),
     },
-    { label: "Share", icon: Share2, onClick: () => notifyPending("Sharing") },
+    {
+      // Copilots belong to the brand, so anyone on its team can open the link.
+      label: "Share",
+      icon: Share2,
+      onClick: () => {
+        navigator.clipboard.writeText(`${window.location.origin}/copilot/${id}`);
+        toast.success("Link copied — anyone on this brand's team can open it");
+      },
+    },
     { separator: true },
     {
       label: "Rename",
       icon: Pencil,
       onClick: () =>
-        onRename ? onRename(copilot) : notifyPending("Renaming"),
+        onRename ? onRename(copilot) : openSettings(id, "personalization"),
     },
     {
       label: "Clone copilot",
@@ -104,7 +119,7 @@ export function buildCopilotActions(copilot, { onRename } = {}) {
     {
       label: "Copilot settings",
       icon: Settings,
-      onClick: () => notifyPending("Copilot settings"),
+      onClick: () => openSettings(id, "general"),
     },
     { separator: true },
     {

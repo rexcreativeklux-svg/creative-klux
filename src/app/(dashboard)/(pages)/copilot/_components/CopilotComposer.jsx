@@ -16,9 +16,10 @@
  * @param {Object} props
  * @param {string} props.value
  * @param {(value: string) => void} props.onChange
- * @param {() => void} props.onSubmit          Fired by Enter or the send button.
- *   Only ever called with a non-empty value — the guard lives here so no caller
- *   has to repeat it.
+ * @param {(imageUrls: string[]) => void} props.onSubmit  Fired by Enter or the
+ *   send button with the hosted links of any attached images. Only ever called
+ *   with a non-empty value — the guard lives here so no caller has to repeat it.
+ * @param {boolean} [props.allowAttachments=false]  Show the + (attach images) button.
  * @param {string} [props.placeholder]
  * @param {number} [props.rows=2]
  * @param {string} [props.className]           Width/margin from the caller.
@@ -26,9 +27,20 @@
  * @param {React.Ref<HTMLTextAreaElement>} [props.inputRef] Ref to the textarea.
  */
 
-import { useLayoutEffect, useRef } from "react";
-import { Plus, Mic, ArrowUp, Loader2 } from "lucide-react";
-import { notifyPending } from "../_data/copilots";
+import { useLayoutEffect, useRef, useState } from "react";
+import { Plus, ArrowUp, Loader2, X } from "lucide-react";
+import { toast } from "sonner";
+import { useAuth } from "@/context/AuthContext";
+import useVoiceInput from "@/app/(components)/studio/useVoiceInput";
+import VoiceMicButton from "@/app/(components)/studio/VoiceMicButton";
+
+/** Pull a hosted URL out of the gallery upload response (field name varies). */
+const uploadedUrl = (res) => {
+  const pick = (o) => o?.image || o?.image_url || o?.url || o?.file_url || o?.path || null;
+  return pick(res) || pick(res?.data) || null;
+};
+
+const MAX_ATTACHMENTS = 4;
 
 // The textarea grows with what you type — `rows` is only its resting height —
 // up to this many lines, then scrolls inside. A fixed one-line box hid
@@ -50,10 +62,54 @@ export default function CopilotComposer({
   // Optional ref to the <textarea>, so a caller can focus it — the /copilot
   // home does after an idea card drops its task in.
   inputRef,
+  // Show the + button for images. The copilot gets each picture as a hosted
+  // link it can hand to its tools (a design, a post, an ad) — see onSubmit.
+  allowAttachments = false,
 }) {
+  const { uploadMedia } = useAuth();
+  // Each picture is uploaded the moment it's picked: { key, name, preview, url, uploading }.
+  const [attachments, setAttachments] = useState([]);
+  const fileRef = useRef(null);
+  const uploading = attachments.some((a) => a.uploading);
+
+  // Dictation appends to whatever is already typed (same engine as the studio composers).
+  const voice = useVoiceInput({ onText: onChange });
+
   const submit = () => {
-    if (busy || !value.trim()) return;
-    onSubmit?.();
+    if (busy || uploading || !value.trim()) return;
+    // onSubmit receives the hosted image links; callers without attachments ignore it.
+    onSubmit?.(attachments.filter((a) => a.url).map((a) => a.url));
+    setAttachments([]);
+  };
+
+  const pickFiles = async (fileList) => {
+    const files = Array.from(fileList || []).filter((f) => f.type.startsWith("image/"));
+    if (files.length === 0) {
+      toast.error("Attach an image (PNG, JPG or WebP).");
+      return;
+    }
+    const room = MAX_ATTACHMENTS - attachments.length;
+    if (room <= 0) {
+      toast.error(`Up to ${MAX_ATTACHMENTS} images per message.`);
+      return;
+    }
+    for (const file of files.slice(0, room)) {
+      if (file.size > 10 * 1024 * 1024) {
+        toast.error(`${file.name} is over 10 MB.`);
+        continue;
+      }
+      const key = `${file.name}-${file.size}-${file.lastModified}`;
+      const preview = URL.createObjectURL(file);
+      setAttachments((prev) => [...prev, { key, name: file.name, preview, url: null, uploading: true }]);
+      try {
+        const url = uploadedUrl(await uploadMedia(file));
+        if (!url) throw new Error("No link came back for that image.");
+        setAttachments((prev) => prev.map((a) => (a.key === key ? { ...a, url, uploading: false } : a)));
+      } catch (err) {
+        setAttachments((prev) => prev.filter((a) => a.key !== key));
+        toast.error(err?.message || `Couldn't upload ${file.name}.`);
+      }
+    }
   };
 
   // Measure through the caller's ref object when given one, else our own.
@@ -89,23 +145,63 @@ export default function CopilotComposer({
         placeholder={placeholder}
         className="w-full resize-none bg-transparent text-sm leading-5 text-gray-900 placeholder-gray-400 focus:outline-none"
       />
+      {attachments.length > 0 && (
+        <div className="mt-2 flex flex-wrap gap-2">
+          {attachments.map((a) => (
+            <div
+              key={a.key}
+              className="relative h-14 w-14 overflow-hidden rounded-lg border border-gray-200 bg-gray-50"
+              title={a.name}
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={a.preview} alt={a.name} className="h-full w-full object-cover" />
+              {a.uploading ? (
+                <span className="absolute inset-0 flex items-center justify-center bg-white/60">
+                  <Loader2 className="h-4 w-4 animate-spin text-blue-600" />
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setAttachments((prev) => prev.filter((x) => x.key !== a.key))}
+                  aria-label={`Remove ${a.name}`}
+                  className="absolute right-0.5 top-0.5 flex h-5 w-5 items-center justify-center rounded-full bg-black/60 text-white hover:bg-black/80 cursor-pointer"
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
       <div className="flex items-center justify-between mt-2">
-        <button
-          onClick={() => notifyPending("Attachments")}
-          aria-label="Add attachment"
-          className="p-1.5 rounded-lg text-gray-500 hover:bg-gray-100 hover:text-gray-900 transition-colors cursor-pointer"
-        >
-          <Plus className="h-4 w-4" />
-        </button>
+        {allowAttachments ? (
+          <>
+            <button
+              type="button"
+              onClick={() => fileRef.current?.click()}
+              aria-label="Attach images"
+              title="Attach images"
+              className="p-1.5 rounded-lg text-gray-500 hover:bg-gray-100 hover:text-gray-900 transition-colors cursor-pointer"
+            >
+              <Plus className="h-4 w-4" />
+            </button>
+            <input
+              ref={fileRef}
+              type="file"
+              accept="image/*"
+              multiple
+              hidden
+              onChange={(e) => {
+                pickFiles(e.target.files);
+                e.target.value = "";
+              }}
+            />
+          </>
+        ) : (
+          <span />
+        )}
         <div className="flex items-center gap-1.5">
-
-          <button
-            onClick={() => notifyPending("Dictation")}
-            aria-label="Dictate task"
-            className="p-1.5 rounded-lg text-gray-500 hover:bg-gray-100 hover:text-gray-900 transition-colors cursor-pointer"
-          >
-            <Mic className="h-4 w-4" />
-          </button>
+          <VoiceMicButton voice={voice} onToggle={() => voice.toggle(value)} size="sm" />
           {/* Dimmed rather than `disabled` while empty: the button keeps its
               place in the row and its label, and pressing it simply does
               nothing — a control that disappears mid-typing is worse than one

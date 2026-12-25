@@ -20,7 +20,8 @@
 import { useState } from "react";
 import ResponsiveModal from "@/app/(components)/ui/ResponsiveModal";
 import Input from "@/app/(components)/ui/Input";
-import { notifyPending } from "../../_data/copilots";
+import { toast } from "sonner";
+import { requestConnector } from "../../_data/copilotApi";
 
 export default function RequestConnectorModal({ isOpen, onClose }) {
   const [service, setService] = useState("");
@@ -31,13 +32,23 @@ export default function RequestConnectorModal({ isOpen, onClose }) {
   // request gets prioritised, not what makes it one.
   const canSubmit = service.trim().length > 0;
 
-  const submit = () => {
-    if (!canSubmit) return;
-    notifyPending("Connector requests");
-    onClose();
-    setService("");
-    setDocs("");
-    setUsage("");
+  const [sending, setSending] = useState(false);
+
+  const submit = async () => {
+    if (!canSubmit || sending) return;
+    setSending(true);
+    try {
+      const data = await requestConnector({ service: service.trim(), docs: docs.trim(), usage: usage.trim() });
+      toast.success(data?.message || "Request sent.");
+      onClose();
+      setService("");
+      setDocs("");
+      setUsage("");
+    } catch (err) {
+      toast.error(err?.response?.data?.message || "Couldn't send your request. Please try again.");
+    } finally {
+      setSending(false);
+    }
   };
 
   return (
@@ -58,7 +69,7 @@ export default function RequestConnectorModal({ isOpen, onClose }) {
               user can see the action exists and what is still missing above it. */}
           <button
             onClick={submit}
-            disabled={!canSubmit}
+            disabled={!canSubmit || sending}
             className={`px-3.5 py-2 rounded-lg text-sm font-medium transition-colors ${
               canSubmit
                 ? "bg-gray-900 text-surface hover:bg-gray-800 cursor-pointer"

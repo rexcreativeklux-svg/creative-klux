@@ -3,47 +3,20 @@
 /**
  * Sharing & access — who can reach this copilot, and the link to hand them.
  *
- * The link is REAL (it is this copilot's page, copyable) because a share panel
- * whose one concrete affordance does nothing is worse than no panel. The
- * visibility choice is local: it is a server-side permission, so it is stored
- * nowhere until there is a server to store it, and the panel says so under the
- * choices rather than quietly forgetting.
+ * Copilots belong to a brand, and everyone on that brand's team can open and
+ * use them (the backend scopes every copilot route to the active brand). So
+ * access is managed where the team is: Brand Settings › Members. This panel
+ * says that plainly, gives the copilot's link, and sends "Invite people" there.
  */
 
-import { useState } from "react";
-import { Lock, Users, Globe, UserPlus } from "lucide-react";
-import { notifyPending } from "../../../_data/copilots";
-import {
-  Section,
-  ChoiceList,
-  CopyField,
-  PanelActions,
-  GhostButton,
-} from "./settingsUi";
-
-const VISIBILITY = [
-  {
-    value: "private",
-    label: "Private",
-    description: "Only you can open this copilot or see its conversations.",
-    Icon: Lock,
-  },
-  {
-    value: "workspace",
-    label: "Everyone in your workspace",
-    description: "Teammates can chat with it and run its workflows.",
-    Icon: Users,
-  },
-  {
-    value: "link",
-    label: "Anyone with the link",
-    description: "Anyone holding the link can chat with it. It still runs on your credits.",
-    Icon: Globe,
-  },
-];
+import Link from "next/link";
+import { Users, UserPlus } from "lucide-react";
+import { useAuth } from "@/context/AuthContext";
+import { Section, CopyField, PanelActions } from "./settingsUi";
 
 export default function SharingPanel({ copilot }) {
-  const [visibility, setVisibility] = useState("private");
+  const { activeBrand } = useAuth();
+  const brandName = activeBrand?.name || "this brand";
 
   const link =
     typeof window === "undefined"
@@ -53,41 +26,41 @@ export default function SharingPanel({ copilot }) {
   return (
     <div className="flex flex-col gap-6">
       <Section
-        title="Who can access this copilot"
-        description="Access is enforced by the Copilot backend, so this choice takes effect once it lands."
+        title="Who can use this copilot"
+        description="Copilots belong to a brand, so everyone on the brand's team can open them, chat with them and run their workflows."
       >
-        <ChoiceList
-          name="Visibility"
-          value={visibility}
-          onChange={setVisibility}
-          options={VISIBILITY}
-        />
+        <div className="flex items-start gap-3 rounded-xl border border-gray-200 px-4 py-4">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-blue-600">
+            <Users className="h-4 w-4" />
+          </div>
+          <div className="min-w-0">
+            <p className="text-sm font-medium text-gray-900">Everyone on {brandName}</p>
+            <p className="mt-0.5 text-[12px] leading-relaxed text-gray-500">
+              It runs on the brand&apos;s credits, whoever is chatting.
+            </p>
+          </div>
+        </div>
       </Section>
 
       <Section
         title="Link"
-        description="Where this copilot lives. Sharing the link does not grant access on its own."
+        description="Send it to a teammate on this brand to open this copilot directly."
       >
         <CopyField label="Copilot link" value={link} />
       </Section>
 
       <Section
         title="People with access"
-        description="Everyone who has been given this copilot directly."
+        description="Add or remove people in Brand Settings › Members."
       >
-        {/* No seeded members: the team list is real account data, and inventing
-            two colleagues here would be putting names on the user's screen that
-            do not exist. */}
-        <p className="rounded-xl border border-gray-200 px-4 py-6 text-center text-[12px] leading-relaxed text-gray-400">
-          Only you, for now.
-          <br />
-          Invited teammates appear here.
-        </p>
         <PanelActions>
-          <GhostButton onClick={() => notifyPending("Inviting teammates")}>
+          <Link
+            href="/brand/manage?tab=members"
+            className="flex items-center gap-2 rounded-lg border border-gray-200 px-4 py-2.5 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-100"
+          >
             <UserPlus className="h-4 w-4" />
             Invite people
-          </GhostButton>
+          </Link>
         </PanelActions>
       </Section>
     </div>

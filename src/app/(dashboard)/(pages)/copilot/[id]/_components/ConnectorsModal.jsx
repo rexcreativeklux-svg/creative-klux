@@ -13,15 +13,14 @@
  * "Request a connector" line under it.
  *
  * ⚠️ UI ONLY — the backend decides how a copilot's integrations work, so
- * Connect, Add MCP server and Request a connector all report the click and stop.
+ * Request a connector emails the request to support (POST copilot/connector-requests).
  * Search, the filter and the sort are real, because they only touch the catalog
  * that is already here.
  */
 
 import { useState } from "react";
-import { Search, ArrowUpDown, Plug } from "lucide-react";
+import { Search, ArrowUpDown } from "lucide-react";
 import ResponsiveModal from "@/app/(components)/ui/ResponsiveModal";
-import { notifyPending } from "../../_data/copilots";
 import {
   CONNECTORS,
   CONNECTOR_CATEGORIES,
@@ -30,7 +29,8 @@ import {
 import ConnectorCard from "./ConnectorCard";
 import DropdownMenu from "../../_components/DropdownMenu";
 
-const TABS = ["Apps", "MCP"];
+// MCP servers come back as a tab once a copilot can actually use one.
+const TABS = ["Apps"];
 
 /**
  * @param {Object} props
@@ -88,7 +88,8 @@ export default function ConnectorsModal({
         Connect your copilot to the apps and services you already use.
       </p>
 
-      {/* ── Tabs ────────────────────────────────────────────────── */}
+      {/* ── Tabs (drawn only when there is more than one) ───────── */}
+      {TABS.length > 1 && (
       <div className="mt-5 flex items-center gap-6 border-b border-gray-200">
         {TABS.map((name) => {
           const on = tab === name;
@@ -108,6 +109,7 @@ export default function ConnectorsModal({
           );
         })}
       </div>
+      )}
 
       {tab === "Apps" ? (
         <>
@@ -196,28 +198,7 @@ export default function ConnectorsModal({
           </p>
         </>
       ) : (
-        /* ── MCP ───────────────────────────────────────────────── */
-        /* Empty by construction: an MCP server is something the USER runs and
-           points the copilot at, so there is no catalog to seed — the list is
-           whatever they add, and adding is the backend's call. */
-        <div className="flex flex-col items-center justify-center px-4 py-16 text-center">
-          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-gray-100">
-            <Plug className="h-4 w-4 text-gray-500" />
-          </div>
-          <p className="mt-4 text-sm font-bold text-gray-900">
-            No MCP servers yet
-          </p>
-          <p className="mt-1 max-w-sm text-xs leading-relaxed text-gray-500">
-            Point your copilot at an MCP server to give it tools this catalog
-            doesn&apos;t cover.
-          </p>
-          <button
-            onClick={() => notifyPending("MCP servers")}
-            className="mt-4 rounded-lg bg-gray-900 px-3.5 py-2 text-sm font-medium text-surface hover:bg-gray-800 transition-colors cursor-pointer"
-          >
-            Add MCP server
-          </button>
-        </div>
+        null
       )}
     </ResponsiveModal>
   );

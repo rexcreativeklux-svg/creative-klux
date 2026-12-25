@@ -10,16 +10,15 @@ import {
   Columns2,
   Video,
   CopyPlus,
-  Zap,
   Trash2,
 } from "lucide-react";
 
-// "⋯" menu items (Photoroom parity). Each fires onMenuAction(id) so PhotoEditor
-// owns the behavior. `divider` draws a separator above the item.
+// "⋯" menu items. Each fires onMenuAction(id) so PhotoEditor owns the behavior:
+// Generate video opens Magic Studio › Image to Video with this photo, Duplicate
+// adds a copy as a layer, Delete clears the photo. `divider` draws a separator above the item.
 const MORE_ACTIONS = [
   { id: "video", label: "Generate video", icon: Video },
   { id: "duplicate", label: "Duplicate", icon: CopyPlus },
-  { id: "template", label: "Turn into Template", icon: Zap },
   { id: "delete", label: "Delete", icon: Trash2, danger: true, divider: true },
 ];
 

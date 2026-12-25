@@ -11,6 +11,7 @@
 import { useRef, useState } from "react";
 import { Bookmark, Download, HardDrive, Mail, Trash2 } from "lucide-react";
 import { toast } from "sonner";
+import { saveToDrive } from "@/(lib)/driveApi";
 import BulkActionBar from "@/app/(components)/bulk/BulkActionBar";
 import ConfirmDialog from "@/app/(components)/ConfirmDialog";
 import {
@@ -171,7 +172,20 @@ export default function CreativesBulkBar({ selection, removeMany }) {
           {
             label: "Save to Drive",
             icon: HardDrive,
-            onClick: () => toast.info("Save to Drive is coming soon."),
+            onClick: async () => {
+              setBusy(true);
+              try {
+                await saveToDrive(
+                  selectedItems.map((design, index) => ({
+                    name: (blob) =>
+                      `${count > 1 ? `${index + 1}-` : ""}${String(design.name || "design").replace(/[\\/:*?"<>|]/g, "-")}.${extOf(blob)}`,
+                    load: () => withFileTimeout(designToBlob(design)),
+                  })),
+                );
+              } finally {
+                setBusy(false);
+              }
+            },
           },
           {
             label: "Download",

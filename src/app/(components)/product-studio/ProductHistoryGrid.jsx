@@ -25,6 +25,7 @@ import HistoryPager from "@/app/(components)/HistoryPager";
 import { useEffect, useRef, useState } from "react";
 import { Loader2, MoreHorizontal, Play } from "lucide-react";
 import { toast } from "sonner";
+import { saveToDrive } from "@/(lib)/driveApi";
 import ResultsBulkBar from "@/app/(components)/bulk/ResultsBulkBar";
 import SelectionMark from "@/app/(components)/bulk/SelectionMark";
 import useBulkSelection from "@/app/(components)/bulk/useBulkSelection";
@@ -304,7 +305,13 @@ export default function ProductHistoryGrid({
             // ── Shared by both media types ──
             onEmailToClient: () => toast.info("Email to client is coming soon."),
             onSaveToGallery: () => handleSaveToGallery(imageMenu.item),
-            onSaveToDrive: () => toast.info("Save to Drive is coming soon."),
+            onSaveToDrive: () =>
+              saveToDrive([
+                {
+                  url: imageMenu.item.url,
+                  name: `${filePrefix}-${String(imageMenu.item.id ?? "file").replace(/[^\w-]/g, "-")}.${extFromUrl(imageMenu.item.url, isVideoItem(imageMenu.item) ? "mp4" : "png")}`,
+                },
+              ]),
             onDownload: () => handleDownload(imageMenu.item),
             onCopyLink: () => {
               navigator.clipboard.writeText(imageMenu.item.url);

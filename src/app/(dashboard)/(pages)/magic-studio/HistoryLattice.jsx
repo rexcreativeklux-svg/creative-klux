@@ -35,6 +35,7 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "sonner";
+import { saveToDrive } from "@/(lib)/driveApi";
 import AudioCard from "@/app/(components)/gallery/AudioCard";
 import SelectionMark from "@/app/(components)/bulk/SelectionMark";
 import ConfirmDialog from "@/app/(components)/ConfirmDialog";
@@ -545,7 +546,13 @@ export default function HistoryLattice({
       onSaveToGallery:
         item.url && uploadMedia ? () => handleSaveToGallery(item) : undefined,
       onSaveToDrive: item.url
-        ? () => toast.info("Save to Drive is coming soon.")
+        ? () =>
+            saveToDrive([
+              {
+                url: item.url,
+                name: `${item.tool || "magic"}-${String(item.id ?? "file").replace(/[^\w-]/g, "-")}.${extFromUrl(item.url, item.type)}`,
+              },
+            ])
         : undefined,
       onDelete: onDelete ? () => setDeleteItem(item) : undefined,
     }));

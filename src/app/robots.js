@@ -22,7 +22,6 @@ export default function robots() {
         "/billing",
         "/profile",
         "/sessions-and-password",
-        "/team",
         "/resell",
         "/custom-domain",
         "/view-loader",

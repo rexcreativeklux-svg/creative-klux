@@ -9,8 +9,9 @@
 
 "use client";
 
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { Building2 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { SkeletonForm } from "@/app/(components)/skeletons/PageSkeleton";
@@ -23,9 +24,23 @@ import AllocationTab from "./components/AllocationTab";
 import IntegrationsTab from "./components/IntegrationsTab";
 import AiKeysTab from "./components/AiKeysTab";
 
+// useSearchParams needs a Suspense boundary on a statically rendered page.
 export default function ManageBrandPage() {
+  return (
+    <Suspense fallback={<SkeletonForm fields={5} />}>
+      <ManageBrandContent />
+    </Suspense>
+  );
+}
+
+function ManageBrandContent() {
   const { activeBrand, activeBrandId, brandsLoading } = useAuth();
-  const [activeTab, setActiveTab] = useState(TAB_CONFIG[0].id);
+  // ?tab=members (etc.) opens that tab — the old /team page redirects here.
+  const searchParams = useSearchParams();
+  const requestedTab = searchParams.get("tab");
+  const [activeTab, setActiveTab] = useState(
+    TAB_CONFIG.some((t) => t.id === requestedTab) ? requestedTab : TAB_CONFIG[0].id,
+  );
 
   const current = TAB_CONFIG.find((t) => t.id === activeTab) || TAB_CONFIG[0];
 

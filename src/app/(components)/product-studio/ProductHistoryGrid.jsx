@@ -21,6 +21,7 @@
  * the modal (they need modal state / the history refresh).
  */
 
+import HistoryPager from "@/app/(components)/HistoryPager";
 import { useEffect, useRef, useState } from "react";
 import { Loader2, MoreHorizontal, Play } from "lucide-react";
 import { toast } from "sonner";
@@ -95,6 +96,7 @@ export default function ProductHistoryGrid({
   onChangeSomething,
   onOtherAngles,
   onGenerateVideo,
+  pager = null,
 }) {
   const [imageMenu, setImageMenu] = useState(null); // { item, x, y }
   const [lightboxIndex, setLightboxIndex] = useState(null); // index into items
@@ -323,6 +325,8 @@ export default function ProductHistoryGrid({
         onConfirm={confirmDelete}
         onCancel={() => setDeleteItem(null)}
       />
+
+      <HistoryPager pager={pager} />
 
       {/* Sticky inside this scroller, so it stays over the history pane and clear
           of the tool's own controls beside it. */}

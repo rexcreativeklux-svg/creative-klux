@@ -406,6 +406,7 @@ export default function GhostMannequinModal({ onClose, onSwitchTool }) {
             </div>
           ) : (
             <ProductHistoryGrid
+              pager={history.pager}
               items={history.items}
               loading={history.loading}
               generating={generating}

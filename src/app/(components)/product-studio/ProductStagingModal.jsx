@@ -577,6 +577,7 @@ export default function ProductStagingModal({
             </div>
           ) : (
             <ProductHistoryGrid
+              pager={history.pager}
               items={history.items}
               loading={history.loading}
               generating={generating}

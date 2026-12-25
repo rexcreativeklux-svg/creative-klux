@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useRef, useEffect, useCallback } from "react";
+import React, { useState, useRef, useEffect, useCallback, useMemo } from "react";
 import { useSearchParams, useRouter, usePathname } from "next/navigation";
 import {
   Sparkles,
@@ -1405,6 +1405,10 @@ export default function AiCreativeChatPage() {
   const [activeSessionId, setActiveSessionId] = useState(null);
   const [openingSessionId, setOpeningSessionId] = useState(null);
 
+  // Older chats, 20 at a time, added under the list as it scrolls.
+  const [sessionsNextPage, setSessionsNextPage] = useState(null);
+  const [sessionsTotal, setSessionsTotal] = useState(null);
+  const [sessionsLoadingMore, setSessionsLoadingMore] = useState(false);
   const loadSessions = useCallback(async () => {
     if (!activeBrandId) {
       setSessionsError("Select a brand to see its chats.");
@@ -1413,12 +1417,40 @@ export default function AiCreativeChatPage() {
     setSessionsLoading(true);
     setSessionsError("");
 
-    const res = await fetchChatSessions(activeBrandId);
-    if (res?.ok) setSessions(res.items);
-    else setSessionsError(res?.message || "Something went wrong.");
+    const res = await fetchChatSessions(activeBrandId, 1);
+    if (res?.ok) {
+      setSessions(res.items);
+      setSessionsNextPage(res.nextPage ?? null);
+      setSessionsTotal(res.total ?? null);
+    } else setSessionsError(res?.message || "Something went wrong.");
 
     setSessionsLoading(false);
   }, [activeBrandId, fetchChatSessions]);
+
+  const loadMoreSessions = useCallback(async () => {
+    if (!activeBrandId || !sessionsNextPage || sessionsLoadingMore) return;
+    setSessionsLoadingMore(true);
+    const res = await fetchChatSessions(activeBrandId, sessionsNextPage);
+    if (res?.ok) {
+      setSessions((prev) => {
+        const seen = new Set(prev.map((s) => s.session_id));
+        return [...prev, ...res.items.filter((s) => !seen.has(s.session_id))];
+      });
+      setSessionsNextPage(res.nextPage ?? null);
+    } else {
+      showToast(res?.message || "Couldn't load more chats.", "error");
+    }
+    setSessionsLoadingMore(false);
+  }, [activeBrandId, sessionsNextPage, sessionsLoadingMore, fetchChatSessions]);
+  const sessionsPager = useMemo(
+    () => ({
+      hasMore: sessionsNextPage != null,
+      loadingMore: sessionsLoadingMore,
+      loadMore: loadMoreSessions,
+      total: sessionsTotal,
+    }),
+    [sessionsNextPage, sessionsLoadingMore, loadMoreSessions, sessionsTotal],
+  );
 
   // Fetched on first open rather than on mount: most visits here are a new
   // chat, and the list is 38 rows and growing for an established brand.
@@ -1505,6 +1537,23 @@ export default function AiCreativeChatPage() {
     return res.sessionId;
   }, [createChatSession, activeBrandId, rememberSession]);
 
+  // "Load earlier messages" for a stored chat — see handleOpenSession.
+  const [earlier, setEarlier] = useState({ sessionId: null, page: null, loading: false });
+  const loadEarlierMessages = useCallback(async () => {
+    const { sessionId, page, loading } = earlier;
+    if (!sessionId || !page || loading || sessionId !== activeSessionId) return;
+    setEarlier((e) => ({ ...e, loading: true }));
+    const res = await fetchChatSession(sessionId, page);
+    if (!res?.ok) {
+      setEarlier((e) => ({ ...e, loading: false }));
+      showToast(res?.message || "Couldn't load earlier messages.", "error");
+      return;
+    }
+    const older = normalizeSessionMessages(res.messages);
+    setMessages((prev) => [...older, ...prev]);
+    setEarlier({ sessionId, page: res.nextPage ?? null, loading: false });
+  }, [earlier, activeSessionId, fetchChatSession]);
+
   /** Replace the transcript with a stored one. */
   const handleOpenSession = useCallback(
     async (sessionId) => {
@@ -1528,6 +1577,9 @@ export default function AiCreativeChatPage() {
 
       setMessages(thread);
       setActiveSessionId(sessionId);
+      // Only the newest 50 messages came back; remember where the earlier
+      // ones start, tied to this chat so another chat never shows its button.
+      setEarlier({ sessionId, page: res.nextPage ?? null, loading: false });
       setHistoryOpen(false);
 
       // The stored thread carries no rendered designs, so the preview pane
@@ -2613,6 +2665,16 @@ export default function AiCreativeChatPage() {
               scrollbarColor: "var(--color-gray-300) transparent",
             }}
           >
+            {earlier.page && earlier.sessionId === activeSessionId && (
+              <button
+                type="button"
+                onClick={loadEarlierMessages}
+                disabled={earlier.loading}
+                className="mx-auto cursor-pointer rounded-full border border-gray-200 bg-white px-4 py-1.5 text-xs font-medium text-gray-600 transition hover:border-blue-600 hover:text-blue-600 disabled:cursor-default disabled:opacity-60"
+              >
+                {earlier.loading ? "Loading…" : "Load earlier messages"}
+              </button>
+            )}
             {messages.map((msg, i) => (
               <AiChatMessage
                 key={i}
@@ -2672,6 +2734,8 @@ export default function AiCreativeChatPage() {
             openingId={openingSessionId}
             onSelect={handleOpenSession}
             onRefresh={loadSessions}
+            pager={sessionsPager}
+            total={sessionsTotal}
             accent={config}
           />
         </div>

@@ -336,14 +336,48 @@ function expandMagicHistoryRecord(record) {
  * @returns {Promise<Array>}
  */
 export async function getMagicHistory(tool) {
-  console.log("📡 [magic-studio/history] request → tool:", tool);
+  const { items } = await getMagicHistoryPage(tool, 1);
+  return items;
+}
+
+/**
+ * The page fields every paginated history answer carries (backend Dec 23 2026):
+ * `meta` { current_page, last_page, per_page, total } and `links.next`, which
+ * is the next page NUMBER or null on the last page.
+ *
+ * @param {object} data The raw response body.
+ * @returns {{ nextPage: (number|null), total: (number|null) }}
+ */
+function pageInfo(data) {
+  const next = data?.links?.next;
+  const meta = data?.meta || {};
+  let nextPage = Number.isInteger(next) ? next : null;
+  // Older answers without `links` — fall back to the meta pair.
+  if (nextPage == null && meta.current_page && meta.last_page && meta.current_page < meta.last_page) {
+    nextPage = meta.current_page + 1;
+  }
+  return { nextPage, total: Number.isFinite(meta.total) ? meta.total : null };
+}
+
+/**
+ * One page of a tool's history, newest first. Page 1 is what getMagicHistory
+ * returns and what the polls read (a run in flight is always among the newest);
+ * the History grids ask for page 2, 3… as the user scrolls.
+ *
+ * @param {string} tool Backend tool enum.
+ * @param {number} [page=1]
+ * @param {number} [perPage=20] 1–100.
+ * @returns {Promise<{ items: Array, nextPage: (number|null), total: (number|null) }>}
+ */
+export async function getMagicHistoryPage(tool, page = 1, perPage = 20) {
   try {
     const { data } = await api.post(`${BASE_URL}/magic-studio/history`, {
       tool,
+      page,
+      per_page: perPage,
     });
-    console.log("✅ [magic-studio/history] response ←", data);
     const list = Array.isArray(data) ? data : data?.data || [];
-    return list.flatMap(expandMagicHistoryRecord);
+    return { items: list.flatMap(expandMagicHistoryRecord), ...pageInfo(data) };
   } catch (err) {
     const status = err?.response?.status;
     console.error("❌ [magic-studio/history] failed:", {

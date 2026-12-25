@@ -35,7 +35,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
   bulkDeleteMagicHistoryItems,
-  getMagicHistory,
+  getMagicHistoryPage,
   deleteMagicHistoryItem,
 } from "@/(lib)/magic-studio-api";
 import {
@@ -53,6 +53,20 @@ import {
  * @returns {string}
  */
 export const generationIdOf = (id) => String(id).split(":")[0];
+
+/** Identity of one history entry, for merging pages. */
+const keyOf = (record) => String(record?.id ?? record?.url ?? "");
+
+/** Keep the first of each key — page 1 wins over an older copy of the same row. */
+const dedupe = (list) => {
+  const seen = new Set();
+  return list.filter((record) => {
+    const key = keyOf(record);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+};
 
 /**
  * @param {string|null} tool Backend tool enum (e.g. "text_to_image"), or null.
@@ -77,6 +91,22 @@ export default function useMagicHistory(tool, { enabled = true } = {}) {
   const [error, setError] = useState(null);
   const [removingId, setRemovingId] = useState(null);
 
+  // ── Pages beyond the first ────────────────────────────────────────────────
+  // The backend sends 20 at a time, newest first (Dec 23 2026). Page 1 is what
+  // refresh() and the in-flight poll re-read; rows from page 2 onward live in
+  // extraRef and are kept across those refreshes, so scrolling back up after a
+  // poll doesn't throw away what the user already loaded. A row deleted since
+  // is dropped from extraRef on the next refresh (it is no longer in records).
+  const extraRef = useRef([]);
+  const toolRef = useRef(tool);
+  const recordsRef = useRef([]);
+  const [nextPage, setNextPage] = useState(null);
+  const [total, setTotal] = useState(null);
+  const [loadingMore, setLoadingMore] = useState(false);
+  useEffect(() => {
+    recordsRef.current = records;
+  }, [records]);
+
   // Stale-guard: only the latest fetch may commit its result.
   const fetchTokenRef = useRef(0);
   const mountedRef = useRef(true);
@@ -98,6 +128,8 @@ export default function useMagicHistory(tool, { enabled = true } = {}) {
     async ({ quiet = false } = {}) => {
       if (!enabled || !tool) {
         setRecords([]);
+        extraRef.current = [];
+        setNextPage(null);
         setLoading(false);
         return;
       }
@@ -105,15 +137,29 @@ export default function useMagicHistory(tool, { enabled = true } = {}) {
       if (!quiet) setLoading(true);
       setError(null);
       try {
-        const list = await getMagicHistory(tool);
+        const page = await getMagicHistoryPage(tool, 1);
         if (token !== fetchTokenRef.current || !mountedRef.current) return;
-        setRecords(Array.isArray(list) ? list : []);
+        const list = Array.isArray(page.items) ? page.items : [];
+        if (toolRef.current !== tool) {
+          // A different tool: what was loaded for the last one doesn't belong.
+          toolRef.current = tool;
+          extraRef.current = [];
+        } else {
+          const present = new Set(recordsRef.current.map(keyOf));
+          extraRef.current = extraRef.current.filter((r) => present.has(keyOf(r)));
+        }
+        setRecords(dedupe([...list, ...extraRef.current]));
+        setTotal(page.total);
+        // Once older pages are loaded, the next page to ask for is theirs.
+        if (extraRef.current.length === 0) setNextPage(page.nextPage);
       } catch (err) {
         if (token !== fetchTokenRef.current || !mountedRef.current) return;
         // A failed load is treated as "no history" for display; keep the error
         // so callers can distinguish if needed.
         setError(err);
         setRecords([]);
+        extraRef.current = [];
+        setNextPage(null);
       } finally {
         if (token === fetchTokenRef.current && mountedRef.current && !quiet) {
           setLoading(false);
@@ -121,6 +167,34 @@ export default function useMagicHistory(tool, { enabled = true } = {}) {
       }
     },
     [tool, enabled],
+  );
+
+  /**
+   * Fetch the next page and add it under what's showing. Safe to call again
+   * while one is in flight — it ignores the second call.
+   */
+  const loadMore = useCallback(async () => {
+    if (!enabled || !tool || !nextPage || loadingMore) return;
+    setLoadingMore(true);
+    try {
+      const page = await getMagicHistoryPage(tool, nextPage);
+      if (!mountedRef.current || toolRef.current !== tool) return;
+      const list = Array.isArray(page.items) ? page.items : [];
+      extraRef.current = dedupe([...extraRef.current, ...list]);
+      setRecords((prev) => dedupe([...prev, ...list]));
+      setNextPage(page.nextPage);
+      if (page.total != null) setTotal(page.total);
+    } catch {
+      toast.error("Couldn't load more results. Try again.");
+    } finally {
+      if (mountedRef.current) setLoadingMore(false);
+    }
+  }, [enabled, tool, nextPage, loadingMore]);
+
+  /** What the History grids need to draw "load more" — see HistoryPager. */
+  const pager = useMemo(
+    () => ({ hasMore: nextPage != null, loadingMore, loadMore, total }),
+    [nextPage, loadingMore, loadMore, total],
   );
 
   // Initial load + reload whenever the tool / enabled flag changes.
@@ -258,5 +332,5 @@ export default function useMagicHistory(tool, { enabled = true } = {}) {
     [refresh],
   );
 
-  return { items, pending, loading, error, removingId, refresh, remove, removeMany };
+  return { items, pending, loading, error, removingId, refresh, remove, removeMany, pager };
 }

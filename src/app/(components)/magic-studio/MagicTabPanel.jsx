@@ -1280,6 +1280,7 @@ export default function MagicTabPanel({
                 </p>
               ) : (
                 <MagicHistoryGrid
+                  pager={history.pager}
                   items={history.items}
                   loading={history.loading}
                   generating={waiting}

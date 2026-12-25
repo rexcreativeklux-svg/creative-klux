@@ -37,7 +37,8 @@ import {
 
 // ── Top-level tabs ────────────────────────────────────────────────────────────
 // `type` tells the page which panel component to render.
-//   basic | members | allocation | integrations | aiKeys → full panels
+//   basic | members | allocation | integrations | aiKeys
+//   security | skills | config                    → full panels
 //   comingSoon                                   → shared placeholder card
 export const TAB_CONFIG = [
   { id: "basic", label: "Basic Information", Icon: FileText, type: "basic" },
@@ -52,12 +53,7 @@ export const TAB_CONFIG = [
     id: "auth",
     label: "Auth and Security",
     Icon: Lock,
-    type: "comingSoon",
-    coming: {
-      title: "Auth and security",
-      description:
-        "Manage sign-in methods, session policies, and security settings for this brand.",
-    },
+    type: "security",
   },
   {
     id: "integrations",
@@ -72,24 +68,14 @@ export const TAB_CONFIG = [
     label: "Skills",
     Icon: Sparkles,
     badge: "Builder+",
-    type: "comingSoon",
-    coming: {
-      title: "Skills",
-      description:
-        "Equip this brand with reusable AI skills and automations for your team.",
-    },
+    type: "skills",
   },
   {
     id: "config",
     label: "Configuration",
     Icon: Settings,
     badge: "Enterprise",
-    type: "comingSoon",
-    coming: {
-      title: "Configuration",
-      description:
-        "Fine-tune advanced brand behaviour, defaults, and enterprise controls.",
-    },
+    type: "config",
   },
 ];
 

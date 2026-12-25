@@ -158,6 +158,17 @@ export function useManageApi() {
         request(`/ai-credentials/${id}?brand_id=${brandId}`, {
           method: "DELETE",
         }),
+
+      // ── Brand Settings: Configuration, Skills, Auth and Security ───────────
+      // (backend Dec 26 2026)
+      getBrandSettings: (brandId) => request(`/brands/${brandId}/settings`),
+      updateBrandSettings: (brandId, patch) =>
+        request(`/brands/${brandId}/settings`, { method: "PUT", body: patch }),
+      updateBrandSkills: (brandId, skills) =>
+        request(`/brands/${brandId}/skills`, { method: "PUT", body: { skills } }),
+      getBrandSecurity: (brandId) => request(`/brands/${brandId}/security`),
+      signOutMember: (brandId, memberId) =>
+        request(`/brands/${brandId}/members/${memberId}/sign-out`, { method: "POST" }),
     }),
     [request],
   );

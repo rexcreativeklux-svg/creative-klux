@@ -25,7 +25,6 @@ export default function robots() {
         "/team",
         "/resell",
         "/custom-domain",
-        "/logo-test",
         "/view-loader",
       ],
     },

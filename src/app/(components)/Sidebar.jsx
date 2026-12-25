@@ -340,14 +340,9 @@ const Sidebar = ({
       href: "/ad-intelligence",
       icon: BarChart3,
     },
-    // Parked ideas (pages exist but are not surfaced yet):
-    // { id: "brandPulse", label: "Brand Pulse", href: "/brandPulse", icon: Activity },
-    // { id: "creativeIQ", label: "Creative IQ", href: "/creativeIQ", icon: Brain },
-    // { id: "adGuard", label: "AdGuard", href: "/adGuard", icon: ShieldCheck },
-    // { id: "rivalLens", label: "Rival Lens", href: "/rivalLens", icon: Radar },
   ];
 
-  // Copilot tab — UI-first pages until the Copilot backend lands.
+  // Copilot tab.
   const copilotItems = [
     { id: "copilot-home", label: "Home", href: "/copilot", icon: Home },
     {

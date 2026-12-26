@@ -100,6 +100,13 @@ export const BlueskyIcon = () => <FaBluesky className="w-5 h-5 text-white" />;
 export const TelegramIcon = () => <FaTelegram className="w-5 h-5 text-white" />;
 export const DiscordIcon = () => <FaDiscord className="w-5 h-5 text-white" />;
 
+/**
+ * Networks shown but not connectable yet. Reddit waits on Reddit's API
+ * approval; the backend for it is in place, so taking an id out of this set
+ * is all it takes to switch it on.
+ */
+export const COMING_SOON_PLATFORMS = new Set(["reddit"]);
+
 // ── Platform config ───────────────────────────────────────────────────────────
 export const SOCIAL_PLATFORMS = [
   {
@@ -163,6 +170,7 @@ export const SOCIAL_PLATFORMS = [
     id: "reddit",
     name: "Reddit",
     description: "Post to your Reddit profile or the communities you choose.",
+    comingSoon: true,
     Icon: RedditIcon,
     iconBg: "linear-gradient(135deg, #FF5700, #FF4500)",
   },

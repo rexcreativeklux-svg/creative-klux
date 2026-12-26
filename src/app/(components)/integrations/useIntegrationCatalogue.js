@@ -28,7 +28,7 @@ import { useAuth } from "@/context/AuthContext";
 import { toApiPlatform } from "@/(lib)/creativesApi";
 import { runServerOAuth } from "./serverOAuth";
 import { invalidate } from "@/(lib)/requestCache";
-import { HIDDEN_PROVIDER_IDS } from "@/(lib)/integrations/platforms";
+import { HIDDEN_PROVIDER_IDS, COMING_SOON_PLATFORMS } from "@/(lib)/integrations/platforms";
 
 // The API's keys, mapped back to the app's ids where they differ (X).
 const FROM_API_PLATFORM = { x: "twitter" };
@@ -227,6 +227,11 @@ export function useIntegrationCatalogue({ notify } = {}) {
     async (platformId) => {
       if (!activeBrandId) {
         say("Select a brand first.", "error");
+        return;
+      }
+
+      if (COMING_SOON_PLATFORMS.has(platformId)) {
+        say(`${byPlatform.get(platformId)?.label || "This network"} is coming soon.`, "info");
         return;
       }
 

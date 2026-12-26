@@ -3751,6 +3751,19 @@ export function AuthProvider({ children }) {
     [integrationsRequest],
   );
 
+  // POST /integrations/{platform}/credentials — the networks connected with a
+  // form instead of a sign-in window (Bluesky, Telegram channel, Discord).
+  // The server checks what was typed against the network before storing it,
+  // and answers in its own words when it doesn't work.
+  const connectIntegrationCredentials = useCallback(
+    (platform, values, brand_id) =>
+      integrationsRequest(`${platform}/credentials`, {
+        method: "POST",
+        body: { ...values, ...(brand_id ? { brand_id } : {}) },
+      }),
+    [integrationsRequest],
+  );
+
   // GET /integrations/catalogue → { status, catalogue: [{ provider, label,
   // family, kind, is_oauth, connected, awaiting_selection, selects, status,
   // account_label, tools }] } — keyed by `provider`. The only source that
@@ -4062,6 +4075,7 @@ export function AuthProvider({ children }) {
         getCompetitorInsights,
         fetchIntegrations,
         connectIntegrationProvider,
+        connectIntegrationCredentials,
         fetchIntegrationCatalogue,
         disconnectIntegrationPlatform,
         fetchIntegrationAccounts,

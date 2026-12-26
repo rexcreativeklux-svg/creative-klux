@@ -63,6 +63,10 @@ const toRows = (res) =>
       awaitingSelection: !!e.awaiting_selection,
       selects: !!e.selects,
       accountLabel: e.account_label || null,
+      // "form" for Bluesky, Telegram and Discord: connected by typing details
+      // into ConnectFormModal rather than through a sign-in window.
+      connectMode: e.connect || "oauth",
+      fields: Array.isArray(e.fields) ? e.fields : [],
     }));
 
 /**
@@ -107,6 +111,7 @@ export function useIntegrationCatalogue({ notify } = {}) {
     activeBrandId,
     fetchIntegrationCatalogue,
     connectIntegrationProvider,
+    connectIntegrationCredentials,
     fetchIntegrationAccounts,
     selectIntegrationAccount,
     disconnectIntegrationPlatform,
@@ -120,6 +125,9 @@ export function useIntegrationCatalogue({ notify } = {}) {
   const [disconnectingId, setDisconnectingId] = useState(null);
   // The open account chooser: { platformId, accounts, message, loadingId }.
   const [picker, setPicker] = useState(null);
+  // The open details form for a form-connected network: { platformId, label, fields, error }.
+  const [form, setForm] = useState(null);
+  const [formBusy, setFormBusy] = useState(false);
 
   const say = useCallback(
     (message, type = "success") => {
@@ -222,6 +230,14 @@ export function useIntegrationCatalogue({ notify } = {}) {
         return;
       }
 
+      // Bluesky, Telegram and Discord have no sign-in window — ask for the
+      // details instead.
+      const row = byPlatform.get(platformId);
+      if (row?.connectMode === "form") {
+        setForm({ platformId, label: row.label, fields: row.fields, error: null });
+        return;
+      }
+
       setConnectingId(platformId);
       try {
         const result = await runServerOAuth(() =>
@@ -248,8 +264,38 @@ export function useIntegrationCatalogue({ notify } = {}) {
         setConnectingId(null);
       }
     },
-    [activeBrandId, connectIntegrationProvider, refresh, openChooser, say],
+    [activeBrandId, connectIntegrationProvider, refresh, openChooser, say, byPlatform],
   );
+
+  /** The details form was sent — the server checks them with the network. */
+  const submitForm = useCallback(
+    async (values) => {
+      if (!form) return;
+      const { platformId, label } = form;
+      setFormBusy(true);
+      setConnectingId(platformId);
+      try {
+        const res = await connectIntegrationCredentials(
+          toApiPlatform(platformId),
+          values,
+          activeBrandId,
+        );
+        if (!res.ok) {
+          setForm((f) => (f ? { ...f, error: res.message } : f));
+          return;
+        }
+        setForm(null);
+        say(res.data?.message || `${label} connected`);
+        await refresh();
+      } finally {
+        setFormBusy(false);
+        setConnectingId(null);
+      }
+    },
+    [form, connectIntegrationCredentials, activeBrandId, refresh, say],
+  );
+
+  const closeForm = useCallback(() => setForm(null), []);
 
   /** The user picked an account in the chooser — finish the connection. */
   const pickAccount = useCallback(
@@ -318,6 +364,17 @@ export function useIntegrationCatalogue({ notify } = {}) {
     disconnect,
     disconnectingId,
     openChooser,
+    // Props ready to spread into <ConnectFormModal /> (rendered when open).
+    connectForm: {
+      open: !!form,
+      platformId: form?.platformId || null,
+      label: form?.label || "",
+      fields: form?.fields || [],
+      error: form?.error || null,
+      submitting: formBusy,
+      onSubmit: submitForm,
+      onClose: closeForm,
+    },
     // Props ready to spread into <PlatformPageModal /> (rendered when open).
     chooser: {
       open: !!picker,

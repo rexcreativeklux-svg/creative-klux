@@ -24,6 +24,11 @@ import {
   FaMeta,
   FaGoogle,
   FaSnapchat,
+  FaThreads,
+  FaReddit,
+  FaBluesky,
+  FaTelegram,
+  FaDiscord,
 } from "react-icons/fa6";
 
 const SOCIAL_PLATFORMS = [
@@ -34,6 +39,11 @@ const SOCIAL_PLATFORMS = [
   { id: "youtube", name: "YouTube", description: "Upload videos and manage your YouTube channel.", Icon: FaYoutube, iconBg: "linear-gradient(135deg, #FF0000, #CC0000)" },
   { id: "pinterest", name: "Pinterest", description: "Create pins and manage Pinterest boards.", Icon: FaPinterest, iconBg: "linear-gradient(135deg, #E60023, #ad081b)" },
   { id: "tiktok", name: "TikTok", description: "Publish videos and create TikTok content.", Icon: FaTiktok, iconBg: "linear-gradient(135deg, #161823, #010101)" },
+  { id: "threads", name: "Threads", description: "Post text, photos and videos to Threads.", Icon: FaThreads, iconBg: "linear-gradient(135deg, #1c1c1c, #000000)" },
+  { id: "reddit", name: "Reddit", description: "Post to your profile or chosen communities.", Icon: FaReddit, iconBg: "linear-gradient(135deg, #FF5700, #FF4500)" },
+  { id: "bluesky", name: "Bluesky", description: "Post text, links and images to Bluesky.", Icon: FaBluesky, iconBg: "linear-gradient(135deg, #1185FE, #0560C9)" },
+  { id: "telegram", name: "Telegram Channel", description: "Send posts to your Telegram channel.", Icon: FaTelegram, iconBg: "linear-gradient(135deg, #2AABEE, #229ED9)" },
+  { id: "discord", name: "Discord", description: "Post announcements to a Discord channel.", Icon: FaDiscord, iconBg: "linear-gradient(135deg, #5865F2, #4752C4)" },
 ];
 
 const AD_PLATFORMS = [

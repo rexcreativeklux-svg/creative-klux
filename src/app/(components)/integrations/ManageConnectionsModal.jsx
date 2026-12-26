@@ -16,6 +16,7 @@ import { useState } from "react";
 import { Check, Loader2, X } from "lucide-react";
 import ResponsiveModal from "@/app/(components)/ui/ResponsiveModal";
 import PlatformPageModal from "@/app/(components)/integrations/PlatformPageModal";
+import ConnectFormModal from "@/app/(components)/integrations/ConnectFormModal";
 import { SOCIAL_PLATFORMS, AD_PLATFORMS } from "@/(lib)/integrations/platforms";
 
 // What each network's connect button says, in Metricool's wording.
@@ -163,7 +164,7 @@ function NetworkTile({ platform, row, catalogue }) {
  *   the section it was opened from.
  */
 export default function ManageConnectionsModal({ isOpen, onClose, catalogue, first = "social" }) {
-  const { byPlatform, loading, chooser } = catalogue;
+  const { byPlatform, loading, chooser, connectForm } = catalogue;
   const groups = [
     { key: "social", title: "Social networks", platforms: SOCIAL_PLATFORMS },
     { key: "ads", title: "Advertising", platforms: AD_PLATFORMS },
@@ -173,7 +174,7 @@ export default function ManageConnectionsModal({ isOpen, onClose, catalogue, fir
     <>
       {/* Stepped aside while the account chooser is up, so the two never stack. */}
       <ResponsiveModal
-        isOpen={isOpen && !chooser.open}
+        isOpen={isOpen && !chooser.open && !connectForm.open}
         onClose={onClose}
         title="Manage connections"
         size="5xl"
@@ -211,6 +212,8 @@ export default function ManageConnectionsModal({ isOpen, onClose, catalogue, fir
           </p>
         </div>
       </ResponsiveModal>
+
+      {connectForm.open && <ConnectFormModal key={connectForm.platformId} {...connectForm} />}
 
       {/* Account chooser (a Page, an Instagram account, an ad account) */}
       {chooser.open && (

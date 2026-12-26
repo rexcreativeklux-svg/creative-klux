@@ -44,6 +44,7 @@ export function useBrandIntegrations() {
     disconnect,
     disconnectingId,
     chooser,
+    connectForm,
   } = useIntegrationCatalogue({ notify });
 
   /**
@@ -75,6 +76,7 @@ export function useBrandIntegrations() {
     disconnectingId,
     // Same prop names the Plugins page already spreads into <PlatformPageModal />.
     pageModal: chooser,
+    connectForm,
     refresh,
   };
 }

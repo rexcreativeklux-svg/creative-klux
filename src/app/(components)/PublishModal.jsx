@@ -40,6 +40,8 @@ import {
   FaSnapchatGhost,
   FaGoogle,
 } from "react-icons/fa";
+import { FaThreads, FaReddit, FaBluesky, FaTelegram, FaDiscord } from "react-icons/fa6";
+import { publishToPlatform } from "@/(lib)/creativesApi";
 import { useAuth } from "@/context/AuthContext";
 import {
   publishToFacebook,
@@ -116,6 +118,11 @@ const PLATFORMS = {
     Icon: FaPinterest,
     real: true,
   },
+  threads: { label: "Threads", kind: "social", color: "#000000", Icon: FaThreads, real: true },
+  reddit: { label: "Reddit", kind: "social", color: "#FF4500", Icon: FaReddit, real: true },
+  bluesky: { label: "Bluesky", kind: "social", color: "#1185FE", Icon: FaBluesky, real: true },
+  telegram: { label: "Telegram Channel", kind: "social", color: "#229ED9", Icon: FaTelegram, real: true },
+  discord: { label: "Discord", kind: "social", color: "#5865F2", Icon: FaDiscord, real: true },
   meta_ads: {
     label: "Meta Ads Manager",
     kind: "ads",
@@ -164,6 +171,11 @@ const SOCIAL_ORDER = [
   "linkedin",
   "youtube",
   "pinterest",
+  "threads",
+  "reddit",
+  "bluesky",
+  "telegram",
+  "discord",
 ];
 const ADS_ORDER = [
   "meta_ads",
@@ -959,6 +971,21 @@ export default function PublishModal({
           // With video.upload only, TikTok takes it as a draft the creator
           // finishes in the app — say so rather than claiming it went live.
           if (tt.draft_only) successMessage = "Sent to your TikTok drafts.";
+        } else if (["threads", "reddit", "bluesky", "telegram", "discord"].includes(selected)) {
+          // Reddit needs a title (first line of the caption) and posts to the
+          // person's own profile from here; a community can be picked in the
+          // Create Post composer.
+          const text = caption.trim();
+          const firstLine = text.split("\n")[0]?.trim();
+          await publishToPlatform(selected, {
+            brand_id: brandId,
+            text: cap,
+            ...(selected === "reddit"
+              ? { title: (firstLine || creative?.name || "New post").slice(0, 300) }
+              : {}),
+            link: activeBrand?.url || undefined,
+            ...media,
+          });
         } else {
           // No live publisher yet — keep the UI wired.
           await new Promise((r) => setTimeout(r, 1200));

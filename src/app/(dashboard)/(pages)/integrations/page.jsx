@@ -13,6 +13,7 @@ import {
 } from "@/(lib)/integrations/platforms";
 import IntegrationsSkeleton from "@/app/(components)/integrations/IntegrationsSkeleton";
 import PlatformPageModal from "@/app/(components)/integrations/PlatformPageModal";
+import ConnectFormModal from "@/app/(components)/integrations/ConnectFormModal";
 import { useIntegrationCatalogue } from "@/app/(components)/integrations/useIntegrationCatalogue";
 import ProfileDetails from "@/app/(components)/integrations/ProfileDetails";
 import { fetchProfiles } from "@/(lib)/socialApi";
@@ -158,6 +159,7 @@ const IntegrationsPage = () => {
     disconnectingId,
     openChooser,
     chooser,
+    connectForm,
   } = useIntegrationCatalogue({ notify: showToast });
 
   // Each connected social account's profile (GET social/profiles). Read again
@@ -332,6 +334,9 @@ const IntegrationsPage = () => {
           </p>
         </div>
       </div>
+
+      {/* Details for the networks connected with a form (Bluesky, Telegram, Discord) */}
+      {connectForm.open && <ConnectFormModal key={connectForm.platformId} {...connectForm} />}
 
       {/* Account chooser (a Page, an Instagram account, an ad account) */}
       {chooser.open && (

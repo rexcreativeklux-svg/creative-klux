@@ -31,6 +31,11 @@ export const SERVER_PUBLISH_PLATFORMS = [
   "youtube",
   "pinterest",
   "tiktok",
+  "threads",
+  "reddit",
+  "bluesky",
+  "telegram",
+  "discord",
 ];
 
 /**
@@ -48,6 +53,11 @@ export const SERVER_DELETE_PLATFORMS = [
   "youtube",
   "pinterest",
   "tiktok",
+  "threads",
+  "reddit",
+  "bluesky",
+  "telegram",
+  "discord",
 ];
 
 /**

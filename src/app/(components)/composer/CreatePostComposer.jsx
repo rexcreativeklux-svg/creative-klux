@@ -62,6 +62,7 @@ import { parseCopy, postFromCopy, str } from "@/(lib)/designCopy";
 import { fetchPinterestBoards } from "@/(lib)/integration";
 import ConfirmDialog from "@/app/(components)/ConfirmDialog";
 import PlatformPageModal from "@/app/(components)/integrations/PlatformPageModal";
+import ConnectFormModal from "@/app/(components)/integrations/ConnectFormModal";
 import { useIntegrationCatalogue } from "@/app/(components)/integrations/useIntegrationCatalogue";
 import { useIsHydrated } from "@/utils/useIsHydrated";
 import PostPreview, { DesktopFrame, PhoneFrame } from "./PostPreview";
@@ -567,7 +568,7 @@ function ComposerScreen({
       if (publishMenuOpen) setPublishMenuOpen(false);
       else if (connectOpen) setConnectOpen(false);
       // The account chooser and the discard dialog handle their own Escape.
-      else if (!confirmDiscard && !catalogue.chooser.open) requestClose();
+      else if (!confirmDiscard && !catalogue.chooser.open && !catalogue.connectForm.open) requestClose();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -1534,6 +1535,10 @@ function ComposerScreen({
             </Link>
           </div>
         </div>
+      )}
+
+      {catalogue.connectForm.open && (
+        <ConnectFormModal key={catalogue.connectForm.platformId} {...catalogue.connectForm} />
       )}
 
       {/* Account chooser — the Page / account picker a connect may need */}

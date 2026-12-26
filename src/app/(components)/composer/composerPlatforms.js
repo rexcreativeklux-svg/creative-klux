@@ -22,6 +22,8 @@ import {
   FaPinterest,
   FaTwitter,
 } from "react-icons/fa";
+import { FaThreads, FaReddit, FaBluesky, FaTelegram, FaDiscord } from "react-icons/fa6";
+import { publishToPlatform } from "@/(lib)/creativesApi";
 import {
   publishToFacebook,
   publishToInstagram,
@@ -208,6 +210,100 @@ export const COMPOSER_PLATFORMS = {
       },
     ],
   },
+  threads: {
+    label: "Threads",
+    connectLabel: "Connect a Threads profile",
+    color: "#000000",
+    Icon: FaThreads,
+    maxChars: 500,
+    media: "optional",
+    fields: [
+      {
+        key: "link",
+        label: "Link",
+        placeholder: "https://…",
+        help: "Shown as a preview card under a text post.",
+      },
+    ],
+  },
+  reddit: {
+    label: "Reddit",
+    connectLabel: "Connect a Reddit account",
+    color: "#FF4500",
+    Icon: FaReddit,
+    // A text post's body; the title has its own 300-character limit.
+    maxChars: 40000,
+    media: "optional",
+    fields: [
+      {
+        key: "subreddit",
+        label: "Community",
+        placeholder: "r/yourcommunity",
+        help: "Left empty, it posts to your own Reddit profile. Each community has its own rules — some refuse links or need a flair.",
+      },
+      {
+        key: "title",
+        label: "Title",
+        placeholder: "First line of the text",
+        max: 300,
+        help: "Reddit requires a title. Left empty, the first line of the text is used.",
+      },
+      {
+        key: "link",
+        label: "Link",
+        placeholder: "https://…",
+        help: "With a picture, the link goes in the post; without one, Reddit shows it as a link post.",
+      },
+    ],
+  },
+  bluesky: {
+    label: "Bluesky",
+    connectLabel: "Connect a Bluesky account",
+    color: "#1185FE",
+    Icon: FaBluesky,
+    maxChars: 300,
+    media: "optional",
+    fields: [
+      {
+        key: "link",
+        label: "Link",
+        placeholder: "https://…",
+        help: "Without a picture, Bluesky shows it as a link card.",
+      },
+    ],
+  },
+  telegram: {
+    label: "Telegram",
+    connectLabel: "Connect a Telegram channel",
+    color: "#229ED9",
+    Icon: FaTelegram,
+    maxChars: 4096,
+    media: "optional",
+    fields: [
+      {
+        key: "link",
+        label: "Link",
+        placeholder: "https://…",
+        help: "Added to the end of the message.",
+      },
+    ],
+  },
+  discord: {
+    label: "Discord",
+    connectLabel: "Connect a Discord channel",
+    color: "#5865F2",
+    Icon: FaDiscord,
+    maxChars: 2000,
+    media: "optional",
+    fields: [
+      {
+        key: "link",
+        label: "Link",
+        placeholder: "https://…",
+        help: "Added to the end of the message.",
+      },
+    ],
+  },
 };
 /**
  * How many images / videos one post can carry, per network — each network's
@@ -249,6 +345,11 @@ export const COMPOSER_ORDER = [
   "tiktok",
   "youtube",
   "pinterest",
+  "threads",
+  "reddit",
+  "bluesky",
+  "telegram",
+  "discord",
 ];
 
 /** Networks the composer can post to right now (LinkedIn waits on approval). */
@@ -446,6 +547,28 @@ export async function publishComposedPost(platform, { text, media, options = {},
         ...mediaArgs,
       });
       return {};
+    case "threads":
+    case "bluesky":
+    case "telegram":
+    case "discord":
+      await publishToPlatform(platform, {
+        brand_id: brandId,
+        text: caption,
+        link: options.link?.trim() || undefined,
+        ...mediaArgs,
+      });
+      return {};
+    case "reddit": {
+      const res = await publishToPlatform("reddit", {
+        brand_id: brandId,
+        text: caption,
+        title: title(300) || "New post",
+        subreddit: options.subreddit?.trim() || undefined,
+        link: options.link?.trim() || undefined,
+        ...mediaArgs,
+      });
+      return res?.raw?.url ? { message: "Posted to Reddit" } : {};
+    }
     default:
       throw new Error(`Posting to ${platform} isn't available yet.`);
   }

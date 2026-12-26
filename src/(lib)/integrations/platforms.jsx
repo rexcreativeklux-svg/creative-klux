@@ -5,6 +5,7 @@
 // both surfaces offer the exact same platforms and connect the exact same way.
 
 import { Send } from "lucide-react";
+import { FaThreads, FaReddit, FaBluesky, FaTelegram, FaDiscord } from "react-icons/fa6";
 
 // ── SVG brand icons (white fill, meant to sit on a coloured iconBg) ───────────
 export const FacebookIcon = () => (
@@ -93,6 +94,12 @@ export const MicrosoftIcon = () => (
   </svg>
 );
 
+export const ThreadsIcon = () => <FaThreads className="w-5 h-5 text-white" />;
+export const RedditIcon = () => <FaReddit className="w-5 h-5 text-white" />;
+export const BlueskyIcon = () => <FaBluesky className="w-5 h-5 text-white" />;
+export const TelegramIcon = () => <FaTelegram className="w-5 h-5 text-white" />;
+export const DiscordIcon = () => <FaDiscord className="w-5 h-5 text-white" />;
+
 // ── Platform config ───────────────────────────────────────────────────────────
 export const SOCIAL_PLATFORMS = [
   {
@@ -144,6 +151,41 @@ export const SOCIAL_PLATFORMS = [
     description: "Publish videos and create TikTok content.",
     Icon: TikTokIcon,
     iconBg: "linear-gradient(135deg, #161823, #010101)",
+  },
+  {
+    id: "threads",
+    name: "Threads",
+    description: "Post text, photos and videos to your Threads profile.",
+    Icon: ThreadsIcon,
+    iconBg: "linear-gradient(135deg, #1c1c1c, #000000)",
+  },
+  {
+    id: "reddit",
+    name: "Reddit",
+    description: "Post to your Reddit profile or the communities you choose.",
+    Icon: RedditIcon,
+    iconBg: "linear-gradient(135deg, #FF5700, #FF4500)",
+  },
+  {
+    id: "bluesky",
+    name: "Bluesky",
+    description: "Post text, links and images to your Bluesky account.",
+    Icon: BlueskyIcon,
+    iconBg: "linear-gradient(135deg, #1185FE, #0560C9)",
+  },
+  {
+    id: "telegram",
+    name: "Telegram Channel",
+    description: "Send posts, photos and videos to your Telegram channel.",
+    Icon: TelegramIcon,
+    iconBg: "linear-gradient(135deg, #2AABEE, #229ED9)",
+  },
+  {
+    id: "discord",
+    name: "Discord",
+    description: "Post announcements to a channel in your Discord server.",
+    Icon: DiscordIcon,
+    iconBg: "linear-gradient(135deg, #5865F2, #4752C4)",
   },
 ];
 

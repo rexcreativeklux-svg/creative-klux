@@ -15,7 +15,6 @@ import {
   Table,
   AlignJustify,
 } from "lucide-react";
-import { toast } from "sonner";
 import { SHAPE_CATEGORIES } from "@/(lib)/design/shapes";
 import ShapeGrid from "../ShapeGrid";
 import { makeShapePicker } from "../shapePicker";
@@ -272,14 +271,9 @@ export default function ToolsPanel({ tool, setTool, insert }) {
         </ToolFlyout>
       )}
 
-      {/* Signature flyout — saved signatures + create. No endpoint yet, so this
-          renders its empty state; see tools/signature/useSignatures.js. */}
+      {/* Signature flyout — saved signatures + create (tools/signature). */}
       {flyout === "signature" && (
-        <SignatureFlyout
-          insert={insert}
-          onClose={closeFlyouts}
-          onCreate={() => toast.message("Signature creation is coming next")}
-        />
+        <SignatureFlyout insert={insert} onClose={closeFlyouts} />
       )}
 
       {/* Sticky note flyout — pick a color, drops a typeable note */}

@@ -1,13 +1,24 @@
 "use client";
 
-import React from "react";
-import { Plus, Mic, Square, ArrowUp } from "lucide-react";
+import React, { useRef, useState } from "react";
+import { Plus, Square, ArrowUp, Loader2 } from "lucide-react";
 import { toast } from "sonner";
+import { useAuth } from "@/context/AuthContext";
+import useVoiceInput from "@/app/(components)/studio/useVoiceInput";
+import VoiceMicButton from "@/app/(components)/studio/VoiceMicButton";
+
+const uploadedUrl = (res) => {
+  const pick = (o) => o?.image || o?.image_url || o?.url || o?.file_url || o?.path || null;
+  return pick(res) || pick(res?.data) || null;
+};
 
 /**
- * KluxComposer — the "Describe your idea" input. A + (attach) affordance sits
- * bottom-left; bottom-right shows Send when there's text, a Mic when idle, and a
- * Stop button while the assistant is working. Enter sends, Shift+Enter newlines.
+ * KluxComposer — the "Describe your idea" input. + attaches an image: it is
+ * uploaded to the gallery and its link added to the request ("Use this image:
+ * …"), which the assistant places in the design. Bottom-right shows Send when
+ * there's text, the mic (dictation, same engine as the studio composers) when
+ * idle, and Stop while the assistant is working. Enter sends, Shift+Enter
+ * newlines.
  */
 export default function KluxComposer({
   value,
@@ -17,8 +28,29 @@ export default function KluxComposer({
   working,
 }) {
   const hasText = value.trim().length > 0;
+  const { uploadMedia } = useAuth();
+  const voice = useVoiceInput({ onText: onChange });
+  const fileRef = useRef(null);
+  const [uploading, setUploading] = useState(false);
 
-  const soon = (what) => toast.message(`${what} is coming soon.`);
+  const attach = async (file) => {
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      toast.error("Attach an image (PNG, JPG or WebP).");
+      return;
+    }
+    setUploading(true);
+    try {
+      const url = uploadedUrl(await uploadMedia(file));
+      if (!url) throw new Error("No link came back for that image.");
+      onChange(`${value.trim()}${value.trim() ? "\n" : ""}Use this image: ${url}`);
+      toast.success("Image attached");
+    } catch (err) {
+      toast.error(err?.message || "Couldn't attach that image.");
+    } finally {
+      setUploading(false);
+    }
+  };
 
   return (
     <div className="rounded-2xl border border-[#155dfc]/40 bg-surface p-3 focus-within:border-[#155dfc] focus-within:ring-2 focus-within:ring-[#155dfc]/15">
@@ -40,12 +72,23 @@ export default function KluxComposer({
       />
       <div className="mt-1 flex items-center justify-between">
         <button
-          onClick={() => soon("Attachments")}
-          title="Add attachment"
-          className="flex h-8 w-8 items-center justify-center rounded-full text-gray-500 transition hover:bg-gray-100 hover:text-gray-700 cursor-pointer"
+          onClick={() => fileRef.current?.click()}
+          disabled={uploading}
+          title="Attach an image"
+          className="flex h-8 w-8 items-center justify-center rounded-full text-gray-500 transition hover:bg-gray-100 hover:text-gray-700 cursor-pointer disabled:opacity-50"
         >
-          <Plus className="h-5 w-5" />
+          {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-5 w-5" />}
         </button>
+        <input
+          ref={fileRef}
+          type="file"
+          accept="image/*"
+          hidden
+          onChange={(e) => {
+            attach(e.target.files?.[0]);
+            e.target.value = "";
+          }}
+        />
 
         {working ? (
           <button
@@ -64,13 +107,7 @@ export default function KluxComposer({
             <ArrowUp className="h-4 w-4" />
           </button>
         ) : (
-          <button
-            onClick={() => soon("Voice input")}
-            title="Voice input"
-            className="flex h-8 w-8 items-center justify-center rounded-full text-gray-500 transition hover:bg-gray-100 hover:text-gray-700 cursor-pointer"
-          >
-            <Mic className="h-5 w-5" />
-          </button>
+          <VoiceMicButton voice={voice} onToggle={() => voice.toggle(value)} size="md" />
         )}
       </div>
     </div>

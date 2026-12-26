@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import { Search, UploadCloud, X } from "lucide-react";
+import { Search, X } from "lucide-react";
 import { toast } from "sonner";
 import { EDITOR_FONTS } from "@/(lib)/design/fonts";
 import { readTextStyle, takesTextStyle } from "@/(lib)/design/groupStyling";
@@ -124,18 +124,8 @@ export default function FontPanel({ editor, onClose }) {
             <FontList fonts={fonts} onPick={applyFont} activeFamily={activeFamily} />
           </div>
 
-          {/* Upload */}
-          <div className="shrink-0 border-t border-gray-100 p-3">
-            <button
-              onClick={() =>
-                toast.message("Uploading custom fonts is coming soon.")
-              }
-              className="w-full flex items-center justify-center gap-2 h-10 rounded-xl border border-gray-200 text-sm font-medium text-gray-600 hover:bg-gray-50 transition cursor-pointer"
-            >
-              <UploadCloud className="w-4 h-4" />
-              Upload a font
-            </button>
-          </div>
+          {/* Custom font upload comes back once uploaded fonts are stored for the
+              brand, so a design looks the same on every device and in exports. */}
         </>
       ) : (
         <div className="flex-1 overflow-y-auto">

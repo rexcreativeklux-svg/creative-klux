@@ -2,20 +2,15 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
+import { useAuth } from "@/context/AuthContext";
 import { STYLES, ASPECTS, INSPIRE_PROMPTS, MIN_WORDS, GEN_COUNT } from "./constants";
-import { generateImages } from "./generateImages";
-import { generateGraphics } from "./generateGraphics";
-import { generateVideo } from "./generateVideo";
-import { generate3D } from "./generate3D";
-import { MagicNotConnectedError } from "./magicErrors";
+import { generateGraphics, generate3D } from "./generateGraphics";
 
-// Each mode picks its own generation seam and declares which controls it shows:
-// images have a style + aspect ratio, graphics only a style, video/3D neither.
+// The Graphics and 3D tabs. Graphics take a style; 3D doesn't. Two results per
+// press — each is a billed generation, so four was a lot to spend on one idea.
 const GENERATORS = {
-  images: { fn: generateImages, useStyle: true, useAspect: true, noun: "images" },
-  graphics: { fn: generateGraphics, useStyle: true, useAspect: false, noun: "graphics" },
-  videos: { fn: generateVideo, useStyle: false, useAspect: false, noun: "video" },
-  "3d": { fn: generate3D, useStyle: false, useAspect: false, noun: "3D" },
+  graphics: { fn: generateGraphics, useStyle: true, useAspect: false, noun: "graphics", count: GEN_COUNT },
+  "3d": { fn: generate3D, useStyle: false, useAspect: false, noun: "3D objects", count: GEN_COUNT },
 };
 
 /**
@@ -24,15 +19,13 @@ const GENERATORS = {
  * behind the per-mode generator, so this hook stays about state. Instantiate
  * one per mode so each tab keeps its own prompt and results.
  *
- * NOTE: this is the PLACEHOLDER machine — only the Graphics and 3D tabs still
- * run on it, because their pipelines aren't connected (the generators below
- * throw MagicNotConnectedError, which the panel turns into a plain "not
- * connected yet" message). The live tabs — Images, Variations, Persona — go
- * through MagicToolTab instead, which calls the real /magic-studio endpoints via
- * the shared configs. See MagicMediaPanel for how the two are routed.
+ * Runs the Graphics and 3D tabs (see generateGraphics: image AI, then an
+ * on-device cut-out uploaded to the gallery). The other tabs — Images,
+ * Variations, Persona — go through MagicToolTab and the Magic Studio configs.
  */
-export default function useMagicGenerate(mode = "images") {
-  const config = GENERATORS[mode] || GENERATORS.images;
+export default function useMagicGenerate(mode = "graphics") {
+  const config = GENERATORS[mode] || GENERATORS.graphics;
+  const { uploadMedia } = useAuth();
 
   const [prompt, setPrompt] = useState("");
   const [style, setStyle] = useState(STYLES[0]);
@@ -58,18 +51,14 @@ export default function useMagicGenerate(mode = "images") {
         prompt: prompt.trim(),
         ...(config.useStyle ? { style: style.id } : {}),
         ...(config.useAspect ? { aspect } : {}),
-        count: GEN_COUNT,
+        count: config.count,
+        uploadMedia,
       });
       // Newest results on top, matching Canva's "most recent first".
       setResults((prev) => [...(imgs || []), ...prev]);
     } catch (e) {
-      if (e instanceof MagicNotConnectedError) {
-        toast.info(
-          `${cap(config.noun)} generation isn't connected yet — paste your Magic Studio API to enable it.`,
-        );
-      } else {
-        toast.error(e?.message || `Couldn't generate ${config.noun}. Try again.`);
-      }
+      // The api layer already toasted anything the server said.
+      if (!e?.response) toast.error(e?.message || `Couldn't make ${config.noun}. Try again.`);
     } finally {
       setGenerating(false);
     }
@@ -94,5 +83,3 @@ export default function useMagicGenerate(mode = "images") {
     minWords: MIN_WORDS,
   };
 }
-
-const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);

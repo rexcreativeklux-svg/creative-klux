@@ -30,6 +30,7 @@ import {
   newConversationId,
 } from "../../_data/copilots";
 import PlatformPageModal from "@/app/(components)/integrations/PlatformPageModal";
+import ConnectFormModal from "@/app/(components)/integrations/ConnectFormModal";
 import { useBrandIntegrations } from "../../_components/useBrandIntegrations";
 import { CREATE_SKILL_PROMPT } from "../../_data/skills";
 import { CONNECTORS } from "../../_data/connectors";
@@ -68,6 +69,7 @@ export default function CopilotPlugins() {
     disconnect,
     disconnectingId,
     pageModal,
+    connectForm,
   } = useBrandIntegrations();
 
   if (!copilot) return null; // the layout owns the "not found" state
@@ -283,6 +285,7 @@ export default function CopilotPlugins() {
       {/* Which Facebook Page / ad account to connect. Some platforms resolve to
           several targets, and the engine cannot pick for the user — the same
           modal the Integrations page shows, for the same step. */}
+      {connectForm.open && <ConnectFormModal key={connectForm.platformId} {...connectForm} />}
       {pageModal.open && (
         <PlatformPageModal
           pages={pageModal.pages}

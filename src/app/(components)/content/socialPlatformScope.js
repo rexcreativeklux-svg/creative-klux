@@ -20,7 +20,7 @@ import {
   FaTiktok,
   FaYoutube,
 } from "react-icons/fa";
-import { FaXTwitter } from "react-icons/fa6";
+import { FaXTwitter, FaThreads, FaReddit, FaBluesky, FaTelegram, FaDiscord } from "react-icons/fa6";
 import { SiGoogleads, SiMeta, SiSnapchat } from "react-icons/si";
 
 /** Every social network the app supports, in sidebar order. */
@@ -32,6 +32,11 @@ export const SOCIAL_NETWORKS = [
   { id: "tiktok", label: "TikTok", Icon: FaTiktok, color: "#010101" },
   { id: "youtube", label: "YouTube", Icon: FaYoutube, color: "#FF0000" },
   { id: "pinterest", label: "Pinterest", Icon: FaPinterest, color: "#E60023" },
+  { id: "threads", label: "Threads", Icon: FaThreads, color: "#000000" },
+  { id: "reddit", label: "Reddit", Icon: FaReddit, color: "#FF4500" },
+  { id: "bluesky", label: "Bluesky", Icon: FaBluesky, color: "#1185FE" },
+  { id: "telegram", label: "Telegram", Icon: FaTelegram, color: "#229ED9" },
+  { id: "discord", label: "Discord", Icon: FaDiscord, color: "#5865F2" },
 ];
 
 /** Every ad network the app supports, in sidebar order. */

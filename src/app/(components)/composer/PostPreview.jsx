@@ -1567,6 +1567,11 @@ const SITES = {
   tiktok: { host: "tiktok.com", bg: "bg-surface" },
   youtube: { host: "youtube.com", bg: "bg-surface", Icon: FaYoutube, color: "#FF0000" },
   pinterest: { host: "pinterest.com", bg: "bg-surface", Icon: FaPinterest, color: "#E60023" },
+  threads: { host: "threads.net", bg: "bg-surface" },
+  reddit: { host: "reddit.com", bg: "bg-[#f6f7f8]" },
+  bluesky: { host: "bsky.app", bg: "bg-surface" },
+  telegram: { host: "t.me", bg: "bg-[#e7ebf0]" },
+  discord: { host: "discord.com", bg: "bg-[#313338]" },
 };
 
 /** The browser's window bar: traffic lights and the site's address. */

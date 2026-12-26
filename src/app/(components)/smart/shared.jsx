@@ -20,11 +20,25 @@ export const CH = {
   whatsapp: { name: "WhatsApp", color: "#25d366", g: "w" },
   x: { name: "X", color: "#0d0f14", g: "X" },
   youtube: { name: "YouTube", color: "#e62117", g: "▶" },
+  threads: { name: "Threads", color: "#000000", g: "@" },
+  reddit: { name: "Reddit", color: "#ff4500", g: "r" },
+  bluesky: { name: "Bluesky", color: "#1185fe", g: "b" },
+  telegram: { name: "Telegram", color: "#229ed9", g: "tg" },
 };
 export const ch = (p) => CH[p] || { name: p || "Other", color: "#6b7080", g: (p || "?").slice(0, 1).toUpperCase() };
 
-/** Inbox filter chips — the five networks the inbox takes messages from. */
-export const INBOX_CHANNELS = ["instagram", "facebook", "tiktok", "linkedin", "whatsapp"];
+/** Inbox filter chips — the networks the inbox takes messages from. */
+export const INBOX_CHANNELS = [
+  "instagram",
+  "facebook",
+  "tiktok",
+  "linkedin",
+  "whatsapp",
+  "threads",
+  "reddit",
+  "bluesky",
+  "telegram",
+];
 
 export const STAGES = ["New", "Interested", "Hot customer", "Customer", "Not a customer"];
 

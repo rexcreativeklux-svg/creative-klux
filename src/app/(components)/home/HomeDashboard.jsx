@@ -20,7 +20,7 @@
 //     best time to post   the brand's own posts over 90 days (bestTimes)
 //     top posts           creatives/posts + post-metrics
 //     Smart Inbox         smart-inbox/summary + conversations
-//     follower growth     dashboard/followers (Facebook Pages + Instagram),
+//     follower growth     dashboard/followers (every network that shares counts),
 //     + by platform       saved once a day; growth needs 7 recorded days
 //     what the autopilot  autopilot/posts + ads-autopilot/actions: what waits
 //     did                 for you (approve / reject / dismiss) and the last
@@ -112,6 +112,11 @@ const NETWORK = {
   twitter: ["X", "#0d0f14"],
   youtube: ["YouTube", "#e62117"],
   pinterest: ["Pinterest", "#e60023"],
+  threads: ["Threads", "#000000"],
+  reddit: ["Reddit", "#ff4500"],
+  bluesky: ["Bluesky", "#1185fe"],
+  telegram: ["Telegram", "#229ed9"],
+  discord: ["Discord", "#5865f2"],
   meta_ads: ["Meta", "#1877f2"],
   google_ads: ["Google", "#4285f4"],
   tiktok_ads: ["TikTok", "#e5274f"],
@@ -200,7 +205,19 @@ const POSTS_COUNT = 6;
 // ── Followers ───────────────────────────────────────────────────────────────
 
 /** Tabs the backend counts followers for → its platform filter. */
-const FOLLOWER_TABS = { Facebook: "facebook", Instagram: "instagram" };
+const FOLLOWER_TABS = {
+  Facebook: "facebook",
+  Instagram: "instagram",
+  X: "x",
+  YouTube: "youtube",
+  Pinterest: "pinterest",
+  TikTok: "tiktok",
+  LinkedIn: "linkedin",
+  Threads: "threads",
+  Reddit: "reddit",
+  Bluesky: "bluesky",
+  Telegram: "telegram",
+};
 
 /**
  * Follower change over the picked range, from the saved daily counts when
@@ -222,10 +239,10 @@ function followerGrowth(data, days) {
 /** The "Follower growth" number card. */
 function followerKpi(followers, tab, rangeDays) {
   const k = { label: "Follower growth", color: "#1c64d6", tint: "#eef4fe", ring: "#d1e0fb", glyph: "+", loading: followers.loading };
-  if (tab.social && !FOLLOWER_TABS[tab.id]) return { ...k, loading: false, value: "–", note: "Counted for Facebook and Instagram only" };
+  if (tab.social && !FOLLOWER_TABS[tab.id]) return { ...k, loading: false, value: "–", note: `Not counted for ${tab.id}` };
   if (followers.error) return { ...k, value: "–", note: followers.error };
   const f = followers.data;
-  if (!f?.accounts?.length) return { ...k, value: "–", note: "Connect a Facebook Page or Instagram account" };
+  if (!f?.accounts?.length) return { ...k, value: "–", note: "Connect a social account" };
   const g = followerGrowth(f, rangeDays);
   const series = (f.daily || []).map((d) => d.followers);
   if (g.change === undefined) {
@@ -773,7 +790,7 @@ export default function HomeDashboard() {
               <button
                 className="btn btn-sm"
                 disabled={followers.refreshing}
-                title="Read the counts from Facebook and Instagram now"
+                title="Read the follower counts from your connected accounts now"
                 onClick={() => refreshFollowerCounts().then(() => toast.success("Followers updated"), (err) => toast.error(err.message))}
               >
                 {followers.refreshing ? "Refreshing…" : "Refresh"}
@@ -781,14 +798,14 @@ export default function HomeDashboard() {
             )}
           </CardHead>
           {tab.social && !FOLLOWER_TABS[tab.id] ? (
-            <SectionNote>Followers are counted for Facebook Pages and Instagram accounts only — not {platform} yet.</SectionNote>
+            <SectionNote>{platform} doesn&apos;t share follower counts with apps.</SectionNote>
           ) : followers.loading ? (
             <KluxLoader label="Counting your followers" />
           ) : followers.error ? (
             <SectionNote>{followers.error}</SectionNote>
           ) : !followers.data?.accounts?.length ? (
             <SectionNote action={<Link href="/integrations" className="btn btn-sm">Connect accounts</Link>}>
-              Connect a Facebook Page or Instagram account to track your followers.
+              Connect a social account to track your followers.
             </SectionNote>
           ) : (
             <>

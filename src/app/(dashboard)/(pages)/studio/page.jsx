@@ -14,6 +14,7 @@ import {
 } from "../../(pages)/studio/creatives";
 
 import ImageAdsForm from "./forms/ImageAdsForm.jsx";
+import InteractiveAdsForm from "./forms/InteractiveAdsForm";
 import VideoAdsForm from "./forms/VideoAdsForm";
 import SocialImageForm from "./forms/SocialImageForm";
 import ReelsForm from "./forms/ReelsForm";
@@ -173,6 +174,8 @@ const StudioInner = () => {
 
     if (selectedCreative === "ads_creative") {
       if (selectedCategory === "video") return <VideoAdsForm {...commonProps} />;
+      if (selectedCategory === "interactive" || selectedCategory === "playable")
+        return <InteractiveAdsForm {...commonProps} />;
       return <ImageAdsForm {...commonProps} />;
     }
 

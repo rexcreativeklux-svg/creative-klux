@@ -346,7 +346,7 @@ export const COMPOSER_ORDER = [
   "youtube",
   "pinterest",
   "threads",
-  "reddit",
+  // "reddit" — coming soon (waiting on Reddit's API approval)
   "bluesky",
   "telegram",
   "discord",

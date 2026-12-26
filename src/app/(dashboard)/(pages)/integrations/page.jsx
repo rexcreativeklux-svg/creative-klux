@@ -51,8 +51,9 @@ const PlatformCard = ({
   profile,
 }) => {
   const { Icon } = platform;
-  const isConnected = !!row?.connected;
-  const isAwaiting = !isConnected && !!row?.awaitingSelection;
+  const soon = !!platform.comingSoon;
+  const isConnected = !soon && !!row?.connected;
+  const isAwaiting = !isConnected && !soon && !!row?.awaitingSelection;
   const connecting = connectingId === platform.id;
   const disconnecting = disconnectingId === platform.id;
   const busy = connecting || disconnecting;
@@ -75,6 +76,10 @@ const PlatformCard = ({
                 <Check className="w-3 h-3" />
                 {row.accountLabel || "Connected"}
               </span>
+            ) : soon ? (
+              <span className="text-xs text-blue-700 bg-blue-50 px-2 py-0.5 rounded-full border border-blue-200">
+                Coming soon
+              </span>
             ) : isAwaiting ? (
               <span className="text-xs text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200">
                 Choose an account to finish
@@ -91,7 +96,11 @@ const PlatformCard = ({
         </div>
 
         <div className="flex gap-2 shrink-0">
-          {isConnected ? (
+          {soon ? (
+            <span className="px-3 py-1.5 text-xs text-gray-500 bg-gray-100 rounded-lg border cursor-default">
+              Coming soon
+            </span>
+          ) : isConnected ? (
             <button
               onClick={() => onDisconnect(platform.id)}
               disabled={busy}

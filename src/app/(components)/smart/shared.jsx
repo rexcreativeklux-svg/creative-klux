@@ -35,7 +35,7 @@ export const INBOX_CHANNELS = [
   "linkedin",
   "whatsapp",
   "threads",
-  "reddit",
+  // "reddit" — coming soon
   "bluesky",
   "telegram",
 ];

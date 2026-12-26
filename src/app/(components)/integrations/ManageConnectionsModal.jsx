@@ -125,6 +125,13 @@ function NetworkTile({ platform, row, catalogue }) {
             </>
           )}
         </div>
+      ) : platform.comingSoon ? (
+        <div className="flex h-14 items-center justify-between gap-3 rounded-lg border border-dashed border-gray-300 bg-gray-50 px-4 text-sm text-gray-500">
+          <span>Coming soon</span>
+          <span className="shrink-0 opacity-60 [&_svg]:h-5 [&_svg]:w-5" style={{ color: "#FF4500" }}>
+            <Icon />
+          </span>
+        </div>
       ) : (
         <button
           type="button"

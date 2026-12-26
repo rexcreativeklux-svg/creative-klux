@@ -40,7 +40,7 @@ const SOCIAL_PLATFORMS = [
   { id: "pinterest", name: "Pinterest", description: "Create pins and manage Pinterest boards.", Icon: FaPinterest, iconBg: "linear-gradient(135deg, #E60023, #ad081b)" },
   { id: "tiktok", name: "TikTok", description: "Publish videos and create TikTok content.", Icon: FaTiktok, iconBg: "linear-gradient(135deg, #161823, #010101)" },
   { id: "threads", name: "Threads", description: "Post text, photos and videos to Threads.", Icon: FaThreads, iconBg: "linear-gradient(135deg, #1c1c1c, #000000)" },
-  { id: "reddit", name: "Reddit", description: "Post to your profile or chosen communities.", Icon: FaReddit, iconBg: "linear-gradient(135deg, #FF5700, #FF4500)" },
+  { id: "reddit", name: "Reddit", description: "Post to your profile or chosen communities.", Icon: FaReddit, iconBg: "linear-gradient(135deg, #FF5700, #FF4500)", comingSoon: true },
   { id: "bluesky", name: "Bluesky", description: "Post text, links and images to Bluesky.", Icon: FaBluesky, iconBg: "linear-gradient(135deg, #1185FE, #0560C9)" },
   { id: "telegram", name: "Telegram Channel", description: "Send posts to your Telegram channel.", Icon: FaTelegram, iconBg: "linear-gradient(135deg, #2AABEE, #229ED9)" },
   { id: "discord", name: "Discord", description: "Post announcements to a Discord channel.", Icon: FaDiscord, iconBg: "linear-gradient(135deg, #5865F2, #4752C4)" },
@@ -71,7 +71,11 @@ function PlatformCard({ platform, connected, onToggle }) {
             <span className="text-sm font-semibold text-gray-800">
               {platform.name}
             </span>
-            {connected ? (
+            {platform.comingSoon ? (
+              <span className="rounded-full border border-blue-200 bg-blue-50 px-2 py-0.5 text-xs text-blue-700">
+                Coming soon
+              </span>
+            ) : connected ? (
               <span className="flex items-center gap-1 rounded-full border border-green-200 bg-green-50 px-2 py-0.5 text-xs text-green-700">
                 <Check className="h-3 w-3" />
                 Connected
@@ -87,6 +91,11 @@ function PlatformCard({ platform, connected, onToggle }) {
           </p>
         </div>
 
+        {platform.comingSoon ? (
+          <span className="shrink-0 cursor-default rounded-lg border bg-gray-100 px-3 py-1.5 text-xs text-gray-500">
+            Coming soon
+          </span>
+        ) : (
         <button
           onClick={onToggle}
           className={`shrink-0 rounded-lg px-3 py-1.5 text-xs font-medium transition cursor-pointer ${
@@ -98,6 +107,7 @@ function PlatformCard({ platform, connected, onToggle }) {
         >
           {connected ? "Disconnect" : "Connect"}
         </button>
+        )}
       </div>
     </div>
   );

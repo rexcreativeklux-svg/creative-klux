@@ -7,7 +7,7 @@ import MagicToolTab from "./MagicToolTab";
 import useMagicGenerate from "./useMagicGenerate";
 import { MAGIC_TABS } from "./constants";
 
-// Button/label noun for the placeholder tabs ("Generate graphics" / "Generate 3D").
+// Button/label noun for the Graphics and 3D tabs ("Generate graphics" / "Generate 3D").
 const NOUN = { graphics: "graphics", "3d": "3D" };
 
 /**
@@ -19,9 +19,9 @@ const NOUN = { graphics: "graphics", "3d": "3D" };
  *     same generate + history endpoints as the /magic-studio page. A finished
  *     image drops onto the canvas centred and on top (like an imported image)
  *     and lands in that tool's History at once.
- *   • PLACEHOLDER tabs (Graphics, 3D) have `tool: null` and stay on the local
- *     stub generators in this folder, so pressing Generate explains that the
- *     pipeline isn't connected yet instead of calling the backend.
+ *   • Graphics and 3D have `tool: null` and run on generateGraphics: the image
+ *     AI makes one isolated object, cut out on this device into a transparent
+ *     PNG and saved to the gallery.
  *
  * There is no video tab: a design composes to a static image and the editor has
  * no video element, so a generated clip would have nowhere to land — the same
@@ -33,11 +33,11 @@ export default function MagicMediaPanel({ insert, editor }) {
   const [tab, setTab] = useState("images");
   const activeTab = MAGIC_TABS.find((t) => t.id === tab) || MAGIC_TABS[0];
 
-  // Both placeholder machines are instantiated up front (hooks can't be
-  // conditional); only the active one is rendered, and each keeps its own prompt.
+  // Both machines are instantiated up front (hooks can't be conditional); only
+  // the active one is rendered, and each keeps its own prompt and results.
   const graphics = useMagicGenerate("graphics");
   const threeD = useMagicGenerate("3d");
-  const placeholder = activeTab.id === "3d" ? threeD : graphics;
+  const cutoutTab = activeTab.id === "3d" ? threeD : graphics;
 
   return (
     <div className="flex flex-col gap-4 p-4">
@@ -54,7 +54,7 @@ export default function MagicMediaPanel({ insert, editor }) {
         />
       ) : (
         <GenerationTab
-          mag={placeholder}
+          mag={cutoutTab}
           noun={NOUN[activeTab.id]}
           onInsert={(url) => insert?.imageUrl(url)}
         />

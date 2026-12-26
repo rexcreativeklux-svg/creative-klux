@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { Plus, Loader2 } from "lucide-react";
+import { Plus, Loader2, X } from "lucide-react";
 import ToolFlyout from "../ToolFlyout";
 import SignatureEmptyState from "./SignatureEmptyState";
 import SignatureTile from "./SignatureTile";
@@ -14,14 +14,13 @@ import { insertSignature } from "./insertSignature";
  * the Create flow (Text · Draw · Upload). "Create new signature" opens Create;
  * its header back arrow returns to the list.
  *
- * There's no endpoint yet, so useSignatures returns an empty list and can't
- * persist — created signatures still drop on the canvas, they're just not
- * remembered. When the endpoint lands only useSignatures changes.
+ * Saved signatures are kept for the signed-in user on this device (see
+ * useSignatures); each tile inserts on click and has a remove button.
  *
  * Props: { insert, onClose }
  */
 export default function SignatureFlyout({ insert, onClose }) {
-  const { signatures, loading, canSave, save } = useSignatures();
+  const { signatures, loading, canSave, save, remove } = useSignatures();
   const [creating, setCreating] = useState(false);
 
   if (creating) {
@@ -52,11 +51,20 @@ export default function SignatureFlyout({ insert, onClose }) {
         ) : signatures.length ? (
           <div className="flex flex-col gap-2">
             {signatures.map((sig) => (
-              <SignatureTile
-                key={sig.id}
-                signature={sig}
-                onPick={() => insertSignature(sig, insert)}
-              />
+              <div key={sig.id} className="group relative">
+                <SignatureTile
+                  signature={sig}
+                  onPick={() => insertSignature(sig, insert)}
+                />
+                <button
+                  onClick={() => remove(sig.id)}
+                  aria-label="Remove signature"
+                  title="Remove"
+                  className="absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-md bg-white/90 text-gray-400 opacity-0 shadow-sm transition hover:text-red-600 group-hover:opacity-100 focus:opacity-100 cursor-pointer"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
             ))}
           </div>
         ) : (

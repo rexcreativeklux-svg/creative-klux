@@ -11,9 +11,9 @@ import { Square, RectangleVertical, RectangleHorizontal } from "lucide-react";
  * `tool` is the Magic Studio backend config id (see MAGIC_STUDIO_CONFIGS in
  * src/app/(dashboard)/(pages)/magic-studio/magicStudioConfigs.jsx). A tab with a
  * `tool` is LIVE — it runs the same generate + history endpoints as the Magic
- * Studio page, via MagicToolTab. A tab with `tool: null` is a placeholder that
- * still runs on the local stub generators in this folder, so it explains itself
- * ("isn't connected yet") instead of calling the backend.
+ * Studio page, via MagicToolTab. A tab with `tool: null` (Graphics, 3D) runs on
+ * generateGraphics in this folder: the image AI, then an on-device cut-out, so
+ * each result drops in as a transparent PNG.
  *
  * Video tools are deliberately absent: the editor composes a design to a static
  * image and has no video element, so a generated clip has nowhere to land (the
@@ -93,4 +93,4 @@ export const INSPIRE_PROMPTS = [
 ];
 
 export const MIN_WORDS = 5;
-export const GEN_COUNT = 4;
+export const GEN_COUNT = 2;
